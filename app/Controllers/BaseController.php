@@ -43,5 +43,11 @@ abstract class BaseController extends Controller
         // Preload any models, libraries, etc, here.
         // $this->session = service('session');
         $this->db = \Config\Database::connect();
+
+        // Idioma de la interfaz elegido por el usuario (es/en)
+        $locale = session()->get('locale');
+        if (is_string($locale) && in_array($locale, ['es', 'en'], true)) {
+            $this->request->setLocale($locale);
+        }
     }
 }

@@ -2,6 +2,21 @@
 	<!-- Required meta tags -->
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<script>
+		// Restaurar tema (modo noche/semi-dark/minimal) antes del primer paint
+		(function () {
+			try {
+				var theme = localStorage.getItem('app-theme');
+				if (theme && ['light-theme', 'dark-theme', 'semi-dark', 'minimal-theme'].indexOf(theme) !== -1) {
+					var html = document.documentElement;
+					['light-theme', 'dark-theme', 'semi-dark', 'minimal-theme'].forEach(function (c) {
+						html.classList.remove(c);
+					});
+					html.classList.add(theme);
+				}
+			} catch (e) {}
+		})();
+	</script>
 	<!--favicon-->
 	<link rel="icon" href="<?= base_url('assets/images/favicon-32x32.png') ?>" type="image/png">
 	<!--plugins-->

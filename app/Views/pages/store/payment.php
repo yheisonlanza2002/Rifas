@@ -139,10 +139,46 @@
                             );
                             ?>
 
-                            <a href="https://wa.me/?text=<?= $msgWhatsApp ?>" target="_blank"
-                               class="btn btn-success w-100 py-3 fw-bold rounded-pill">
-                                <i class='bx bxl-whatsapp me-2 fs-5'></i> Enviar Comprobante por WhatsApp
-                            </a>
+                            <div class="d-flex flex-column gap-2 mt-3">
+                                <a href="https://wa.me/?text=<?= $msgWhatsApp ?>" target="_blank"
+                                   class="btn btn-success w-100 py-3 fw-bold rounded-pill">
+                                    <i class='bx bxl-whatsapp me-2 fs-5'></i> Enviar Comprobante por WhatsApp
+                                </a>
+
+                                <!-- FORMULARIO PARA NOTIFICAR AL VENDEDOR DIRECTAMENTE EN EL SISTEMA -->
+                                <button type="button" class="btn btn-outline-primary w-100 py-2 rounded-pill fw-semibold"
+                                        data-bs-toggle="collapse" data-bs-target="#formReportarPago">
+                                    <i class='bx bx-bell me-1'></i> Reportar pago en el sistema
+                                </button>
+
+                                <div class="collapse mt-2" id="formReportarPago">
+                                    <form action="<?= base_url('tienda/reportar-pago/' . $sale['uuid']) ?>" method="POST" class="p-3 bg-light rounded border text-start">
+                                        <?= csrf_field() ?>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">Método de pago <span class="text-danger">*</span></label>
+                                            <select name="payment_method" class="form-select form-select-sm" required>
+                                                <option value="">Selecciona...</option>
+                                                <option value="Nequi">Nequi</option>
+                                                <option value="Daviplata">Daviplata</option>
+                                                <option value="Bancolombia">Bancolombia</option>
+                                                <option value="Efectivo">Efectivo</option>
+                                                <option value="Otro">Otro</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">N° de Referencia / Comprobante</label>
+                                            <input type="text" name="reference" class="form-control form-control-sm" placeholder="Ej: 987654321" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label small mb-1">Notas u observaciones (opcional)</label>
+                                            <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Ej: Pago realizado desde Nequi a nombre de..."></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
+                                            <i class='bx bx-check me-1'></i> Enviar aviso al administrador
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 <?php endif; ?>

@@ -116,14 +116,22 @@ class Sales extends BaseController
             return $this->response->setJSON(['ok' => false, 'message' => 'La rifa no existe.']);
         }
 
+        // prizes no tiene company_id; la rifa ya está validada por empresa.
         $prize = $this->db->table('prizes')
             ->where('raffle_id', $raffleId)
-            ->where('company_id', $companyId)
             ->where('status', 'ACTIVE')
             ->orderBy('position', 'ASC')
             ->orderBy('id', 'ASC')
             ->get()
             ->getRowArray();
+
+        $prizeImage = null;
+        if ($prize) {
+            $imgFile = trim((string) ($prize['prize_image'] ?: $prize['image']));
+            if ($imgFile !== '') {
+                $prizeImage = str_starts_with($imgFile, 'http') ? $imgFile : base_url('uploads/prizes/' . $imgFile);
+            }
+        }
 
         $stats = ['AVAILABLE' => 0, 'RESERVED' => 0, 'SOLD' => 0, 'CANCELLED' => 0, 'total' => 0];
         $rows  = $this->db->table('tickets')
@@ -142,6 +150,10 @@ class Sales extends BaseController
             $stats['total'] += (int) $row['total'];
         }
 
+        // Promociones activas para la rifa y empresa
+        $promoModel = new \App\Models\PromotionModel();
+        $promotions = $promoModel->getActiveForRaffle($raffleId, $companyId);
+
         return $this->response->setJSON([
             'ok'    => true,
             'raffle'=> [
@@ -159,14 +171,15 @@ class Sales extends BaseController
                 'name'   => $prize['name'],
                 'value'  => (float) $prize['value'],
                 'type'   => $prize['prize_type'],
-                'image'  => !empty($prize['image']) ? base_url($prize['image']) : null,
+                'image'  => $prizeImage,
             ] : null,
-            'stats' => $stats,
+            'stats'      => $stats,
+            'promotions' => $promotions,
         ]);
     }
 
     /**
-     * GET /ventas/buscar-numero?raffle_id=X&numero=Y — boleta por número
+     * GET /ventas/buscar-numero?raffle_id=X&numero=Y — boleta por número o código
      */
     public function buscarNumero()
     {
@@ -179,25 +192,56 @@ class Sales extends BaseController
             return $this->response->setJSON(['ok' => false, 'found' => false, 'message' => 'La rifa no existe.']);
         }
 
-        if ($numero === '' || !preg_match('/^\d+$/', $numero)) {
-            return $this->response->setJSON(['ok' => true, 'found' => false, 'message' => 'Ingresa un número válido (solo dígitos).']);
+        if ($numero === '') {
+            return $this->response->setJSON(['ok' => true, 'found' => false, 'message' => 'Ingresa un número o código de boleta para buscar.']);
         }
 
-        $numero = str_pad($numero, (int) $raffle['number_length'], '0', STR_PAD_LEFT);
+        $numLength = (int) ($raffle['number_length'] ?? 0);
+        $padded    = ($numLength > 0 && preg_match('/^\d+$/', $numero)) ? str_pad($numero, $numLength, '0', STR_PAD_LEFT) : $numero;
+        $cleanNum  = ltrim(trim($numero, '# '), '0');
 
-        $row = $this->db->table('ticket_numbers tn')
+        // 1. Intentar buscar por número en ticket_numbers
+        $builder = $this->db->table('ticket_numbers tn')
             ->select('tn.number AS searched_number, t.id AS ticket_id, t.code, t.price, t.status', false)
             ->join('tickets t', 't.id = tn.ticket_id')
             ->where('tn.raffle_id', $raffleId)
-            ->where('tn.number', $numero)
-            ->get()
-            ->getRowArray();
+            ->groupStart()
+                ->where('tn.number', $numero)
+                ->orWhere('tn.number', $padded)
+                ->orWhere('tn.display_number', $numero)
+                ->orWhere('tn.display_number', $padded);
+
+        if ($cleanNum !== '') {
+            $builder->orWhere('tn.number', $cleanNum);
+        }
+
+        $row = $builder->groupEnd()->get()->getRowArray();
+
+        // 2. Si no encontró por número, buscar por código en la tabla tickets
+        if (!$row) {
+            $tRow = $this->db->table('tickets t')
+                ->select('t.id AS ticket_id, t.code, t.price, t.status', false)
+                ->where('t.raffle_id', $raffleId)
+                ->where('t.company_id', $companyId)
+                ->groupStart()
+                    ->where('t.code', $numero)
+                    ->orWhere('t.code', ltrim($numero, '#'))
+                    ->orLike('t.code', $numero, 'before')
+                ->groupEnd()
+                ->get()
+                ->getRowArray();
+
+            if ($tRow) {
+                $row = $tRow;
+                $row['searched_number'] = $tRow['code'];
+            }
+        }
 
         if (!$row) {
             return $this->response->setJSON([
                 'ok'      => true,
                 'found'   => false,
-                'message' => 'El número ' . $numero . ' no existe en esta rifa.',
+                'message' => 'El número o boleta "' . $numero . '" no existe en esta rifa.',
             ]);
         }
 
@@ -209,17 +253,104 @@ class Sales extends BaseController
             ->get()
             ->getResultArray();
 
+        $numList = array_values(array_column($numeros, 'number'));
+        $matched = $row['searched_number'] ?? ($numList[0] ?? $numero);
+
+        $otherNumbers = [];
+        $found = false;
+        foreach ($numList as $nl) {
+            if (!$found && ($nl === $numero || $nl === $padded || $nl === $cleanNum)) {
+                $found = true;
+                continue;
+            }
+            $otherNumbers[] = $nl;
+        }
+        if (!$found && !empty($numList)) {
+            $otherNumbers = array_slice($numList, 1);
+            $matched = $numList[0];
+        }
+
         return $this->response->setJSON([
             'ok'      => true,
             'found'   => true,
             'ticket'  => [
-                'id'       => (int) $row['ticket_id'],
-                'code'     => $row['code'],
-                'price'    => (float) $row['price'],
-                'status'   => $row['status'],
-                'searched' => $numero,
-                'numbers'  => array_values(array_column($numeros, 'number')),
+                'id'            => (int) $row['ticket_id'],
+                'code'          => $row['code'],
+                'price'         => (float) $row['price'],
+                'status'        => $row['status'],
+                'searched'      => $numero,
+                'matched'       => $matched,
+                'numbers'       => $numList,
+                'other_numbers' => $otherNumbers,
+                'total_numbers' => count($numList),
             ],
+        ]);
+    }
+
+    /**
+     * GET /ventas/boletas?raffle_id=X[&random=N][&limit=M]
+     * Boletas disponibles del POS: grid inicial o selección aleatoria.
+     */
+    public function boletas()
+    {
+        $companyId = (int) session()->get('company_id');
+        $raffleId  = (int) $this->request->getGet('raffle_id');
+        $random    = (int) $this->request->getGet('random');
+        $limit     = (int) $this->request->getGet('limit');
+
+        $raffle = $this->raffleModel->forCompany($companyId)->find($raffleId);
+        if (!$raffle) {
+            return $this->response->setJSON(['ok' => false, 'message' => 'La rifa no existe.']);
+        }
+
+        $limit = $limit > 0 ? min($limit, 60) : 24;
+
+        $query = $this->db->table('tickets')
+            ->select('id, code, price, status', false)
+            ->where('raffle_id', $raffleId)
+            ->where('company_id', $companyId)
+            ->where('status', 'AVAILABLE');
+
+        if ($random > 0) {
+            $query->orderBy('RAND()')->limit(min($random, 20));
+        } else {
+            $query->orderBy('id', 'ASC')->limit($limit);
+        }
+
+        $tickets = $query->get()->getResultArray();
+
+        if ($tickets === []) {
+            return $this->response->setJSON([
+                'ok'      => true,
+                'tickets' => [],
+                'numbers_per_ticket' => (int) $raffle['numbers_per_ticket'],
+            ]);
+        }
+
+        $tIds = array_column($tickets, 'id');
+        $numbersRows = $this->db->table('ticket_numbers')
+            ->select('ticket_id, number', false)
+            ->whereIn('ticket_id', $tIds)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $numbersMap = [];
+        foreach ($numbersRows as $row) {
+            $numbersMap[$row['ticket_id']][] = $row['number'];
+        }
+
+        foreach ($tickets as &$t) {
+            $t['id']      = (int) $t['id'];
+            $t['price']   = (float) $t['price'];
+            $t['numbers'] = $numbersMap[$t['id']] ?? [];
+        }
+        unset($t);
+
+        return $this->response->setJSON([
+            'ok'                => true,
+            'tickets'           => $tickets,
+            'numbers_per_ticket' => (int) $raffle['numbers_per_ticket'],
         ]);
     }
 
@@ -281,11 +412,30 @@ class Sales extends BaseController
             }
         }
 
-        $total = 0.0;
+        $subtotal = 0.0;
         foreach ($tickets as $t) {
-            $total += (float) $t['price'];
+            $subtotal += (float) $t['price'];
         }
-        $total = round($total, 2);
+        $subtotal = round($subtotal, 2);
+
+        // Calcular descuentos por promociones activas
+        $discount = 0.0;
+        $countTickets = count($tickets);
+        $promoModel = new \App\Models\PromotionModel();
+        $activePromos = $promoModel->getActiveForRaffle($raffleId, $companyId);
+        foreach ($activePromos as $promo) {
+            if ($countTickets >= (int) $promo['min_tickets']) {
+                if ($promo['discount_type'] === 'PERCENT') {
+                    $promoDisc = round(($subtotal * ((float) $promo['discount_value'] / 100)), 2);
+                } else {
+                    $promoDisc = min((float) $promo['discount_value'], $subtotal);
+                }
+                if ($promoDisc > $discount) {
+                    $discount = $promoDisc;
+                }
+            }
+        }
+        $total = max(0, round($subtotal - $discount, 2));
 
         $this->db->transBegin();
 
@@ -296,9 +446,9 @@ class Sales extends BaseController
                 'participant_id'    => $participantId,
                 'sale_code'         => $this->generarCodigoVenta(),
                 'status'            => 'PENDING',
-                'quantity'          => count($tickets),
-                'subtotal'          => $total,
-                'discount'          => 0,
+                'quantity'          => $countTickets,
+                'subtotal'          => $subtotal,
+                'discount'          => $discount,
                 'tax_amount'        => 0,
                 'commission_amount' => 0,
                 'total'             => $total,
@@ -329,7 +479,8 @@ class Sales extends BaseController
             }
             $this->db->table('sale_items')->insertBatch($items);
 
-            $affected = $this->db->table('tickets')
+            // Builder::update() devuelve bool; el conteo real va por affectedRows().
+            $this->db->table('tickets')
                 ->whereIn('id', $ticketIds)
                 ->where('raffle_id', $raffleId)
                 ->where('company_id', $companyId)
@@ -338,6 +489,7 @@ class Sales extends BaseController
                     'status'  => 'SOLD',
                     'sold_at' => date('Y-m-d H:i:s'),
                 ]);
+            $affected = $this->db->affectedRows();
 
             if ($affected !== count($ticketIds)) {
                 throw new \Exception('Alguien más compró una de estas boletas al mismo tiempo. Intenta de nuevo.');
@@ -389,11 +541,11 @@ class Sales extends BaseController
         }
 
         if ($sale['status'] === 'CANCELLED') {
-            return redirect()->to(base_url('ventas'))->with('error', 'No se puede registrar pago a una venta cancelada.');
+            return redirect()->to(base_url('ventas/historial'))->with('error', 'No se puede registrar pago a una venta cancelada.');
         }
 
         if ((float) $sale['pending_amount'] <= 0) {
-            return redirect()->to(base_url('ventas'))->with('error', 'La venta ya está saldada.');
+            return redirect()->to(base_url('ventas/historial'))->with('error', 'La venta ya está saldada.');
         }
 
         $participant = $this->participantModel
@@ -426,7 +578,7 @@ class Sales extends BaseController
         }
 
         if ($sale['status'] === 'CANCELLED') {
-            return redirect()->to(base_url('ventas'))->with('error', 'No se puede registrar pago a una venta cancelada.');
+            return redirect()->to(base_url('ventas/historial'))->with('error', 'No se puede registrar pago a una venta cancelada.');
         }
 
         $amount   = round((float) $post['amount'], 2);
@@ -463,7 +615,7 @@ class Sales extends BaseController
             ? 'Pago registrado. La venta ' . $sale['sale_code'] . ' está saldada.'
             : 'Pago parcial registrado. Saldo pendiente: $ ' . number_format((float) $sale['pending_amount'], 2) . '.';
 
-        return redirect()->to(base_url('ventas'))->with('success', $mensaje);
+        return redirect()->to(base_url('ventas/historial'))->with('success', $mensaje);
     }
 
     // ------------------------------------------------------------------
@@ -477,20 +629,38 @@ class Sales extends BaseController
         }
 
         if ($sale['status'] === 'PAID') {
-            return redirect()->to(base_url('ventas'))
+            return redirect()->to(base_url('ventas/historial'))
                 ->with('error', 'No se puede eliminar una venta pagada.');
         }
 
         $pagos = $this->db->table('payments')->where('sale_id', $id)->countAllResults();
         if ($pagos > 0) {
-            return redirect()->to(base_url('ventas'))
+            return redirect()->to(base_url('ventas/historial'))
                 ->with('error', 'La venta tiene pagos registrados y no se puede eliminar.');
+        }
+
+        // Liberar las boletas de esta venta antes de borrar los ítems
+        $itemRows = $this->db->table('sale_items')
+            ->select('ticket_id', false)
+            ->where('sale_id', $id)
+            ->get()
+            ->getResultArray();
+        $ticketIds = array_map('intval', array_column($itemRows, 'ticket_id'));
+
+        if ($ticketIds !== []) {
+            $this->db->table('tickets')
+                ->whereIn('id', $ticketIds)
+                ->where('status', 'SOLD')
+                ->update([
+                    'status'  => 'AVAILABLE',
+                    'sold_at' => null,
+                ]);
         }
 
         $this->db->table('sale_items')->where('sale_id', $id)->delete();
         $this->saleModel->delete($id);
 
-        return redirect()->to(base_url('ventas'))
+        return redirect()->to(base_url('ventas/historial'))
             ->with('success', 'Venta eliminada correctamente.');
     }
 
@@ -517,7 +687,7 @@ class Sales extends BaseController
             ->find($id);
 
         if (!$sale) {
-            return redirect()->to(base_url('ventas'))
+            return redirect()->to(base_url('ventas/historial'))
                 ->with('error', 'La venta no existe.');
         }
 

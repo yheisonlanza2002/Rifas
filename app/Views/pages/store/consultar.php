@@ -5,21 +5,21 @@
     <div class="max-w-700 mx-auto" style="max-width: 720px;">
 
         <!-- BUSCADOR -->
-        <div class="card card-raffle mb-4 p-4 text-center">
+        <div class="card card-raffle mb-4 p-4 text-center border-0 shadow-sm rounded-4 bg-white">
             <h4 class="fw-bold mb-2 text-dark"><i class='bx bx-search-alt text-primary me-2'></i>Consultar Mis Boletas</h4>
-            <p class="text-secondary small mb-4">Ingresa tu número de teléfono móvil o documento de identidad con el que realizaste la compra.</p>
+            <p class="text-secondary small mb-4">Ingresa tu número de teléfono móvil, documento de identidad, código de orden o número de boleta.</p>
 
             <form action="<?= base_url('tienda/consultar') ?>" method="GET" class="row g-2 justify-content-center">
                 <div class="col-sm-8">
                     <div class="input-group">
-                        <span class="input-group-text bg-white"><i class='bx bx-user'></i></span>
+                        <span class="input-group-text bg-white"><i class='bx bx-search'></i></span>
                         <input type="text" name="q" class="form-control form-control-lg fs-6"
-                               placeholder="Ej: 3001234567 o 10203040"
+                               placeholder="Ej: 3001234567, 10203040, V-261118 o número de boleta"
                                value="<?= esc($q ?? '') ?>" required>
                     </div>
                 </div>
                 <div class="col-sm-3">
-                    <button type="submit" class="btn btn-primary btn-lg w-100 fs-6 rounded-pill">
+                    <button type="submit" class="btn btn-primary btn-lg w-100 fs-6 rounded-pill fw-bold">
                         Buscar
                     </button>
                 </div>
@@ -28,11 +28,34 @@
 
         <!-- RESULTADOS -->
         <?php if ($searched): ?>
-            <?php if (empty($sales)): ?>
-                <div class="alert alert-warning text-center py-4 rounded-3">
+            <?php if (!empty($unboughtTicket)): ?>
+                <div class="card border-success border-2 shadow-sm rounded-4 p-4 mb-4 bg-white text-center">
+                    <span class="badge bg-success px-3 py-1 rounded-pill mx-auto mb-2 fw-bold font-12">
+                        <i class='bx bx-check-circle me-1'></i> ¡NÚMERO DISPONIBLE!
+                    </span>
+                    <h5 class="fw-bold text-dark mb-1">El número <?= esc($q) ?> está disponible para jugar</h5>
+                    <p class="text-muted small mb-3">
+                        En la rifa <strong><?= esc($unboughtTicket['raffle_name']) ?></strong> (Boleta #<?= esc($unboughtTicket['code']) ?>).<br>
+                        Esta boleta incluye todas estas oportunidades de ganar:
+                        <div class="d-flex justify-content-center gap-2 flex-wrap my-2">
+                            <?php foreach ($unboughtTicket['numbers'] as $un): ?>
+                                <span class="badge <?= $un === $q ? 'bg-primary fs-5 px-3 py-2' : 'bg-light text-dark border fs-6 px-3 py-2' ?> font-monospace">
+                                    <?= esc($un) ?> <?= $un === $q ? '<small class="font-10 fw-normal">(buscado)</small>' : '' ?>
+                                </span>
+                            <?php endforeach; ?>
+                        </div>
+                    </p>
+                    <div>
+                        <a href="<?= base_url('tienda/rifa/' . esc($unboughtTicket['raffle_code'])) ?>" class="btn btn-success rounded-pill px-4 fw-bold">
+                            <i class='bx bx-cart-add me-1'></i> Ir a Comprar Esta Boleta
+                        </a>
+                    </div>
+                </div>
+            <?php elseif (empty($sales)): ?>
+                <div class="alert alert-warning text-center py-4 rounded-4 shadow-sm">
                     <i class='bx bx-info-circle fs-3 d-block mb-2'></i>
-                    <h6 class="fw-bold mb-1">No se encontraron compras</h6>
-                    <p class="mb-0 small">No hay boletas registradas con el número <strong><?= esc($q) ?></strong>. Verifica que esté bien escrito o comunícate con nosotros.</p>
+                    <h6 class="fw-bold mb-1">No se encontraron boletas o compras</h6>
+                    <p class="mb-0 small">No encontramos boletas registradas con el término <strong>"<?= esc($q) ?>"</strong>. Verifica que el número esté bien escrito o comunícate con nosotros por WhatsApp.</p>
                 </div>
             <?php else: ?>
                 <h5 class="fw-bold mb-3 text-dark"><i class='bx bx-list-check me-2 text-success'></i>Compras Encontradas (<?= count($sales) ?>)</h5>

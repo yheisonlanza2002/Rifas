@@ -29,8 +29,14 @@ $routes->group('tienda', static function ($routes) {
     $routes->get('buscar-numero', 'Store::searchNumber');
     $routes->post('checkout', 'Store::checkout');
     $routes->get('pago/(:segment)', 'Store::payment/$1');
+    $routes->post('reportar-pago/(:segment)', 'Store::reportarPago/$1');
     $routes->get('confirmacion/(:segment)', 'Store::confirmation/$1');
     $routes->get('consultar', 'Store::consultar');
+    $routes->get('documentos/(:segment)', 'Store::documento/$1');
+    $routes->get('soporte', 'Support::create');
+    $routes->post('soporte', 'Support::store');
+    $routes->get('soporte/consultar', 'Support::consultar');
+    $routes->post('soporte/responder', 'Support::reply');
 });
 
 // Componentes (demos - protegidos)
@@ -81,6 +87,17 @@ $routes->group('premios', ['filter' => 'auth'], static function ($routes) {
     $routes->get('(:num)/eliminar', 'Prizes::delete/$1');
 });
 
+// MÓDULO: Promociones y Descuentos
+$routes->group('promociones', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Promotions::index');
+    $routes->get('crear', 'Promotions::create');
+    $routes->post('/', 'Promotions::store');
+    $routes->get('(:num)/editar', 'Promotions::edit/$1');
+    $routes->post('(:num)', 'Promotions::update/$1');
+    $routes->get('(:num)/toggle', 'Promotions::toggleStatus/$1');
+    $routes->get('(:num)/eliminar', 'Promotions::delete/$1');
+});
+
 // MÓDULO 5: Boletas/Tickets
 $routes->group('boletas', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Tickets::index');
@@ -94,10 +111,12 @@ $routes->group('boletas', ['filter' => 'auth'], static function ($routes) {
 
 // MÓDULO 6: Ventas (POS)
 $routes->group('ventas', ['filter' => 'auth'], static function ($routes) {
-    $routes->get('/', 'Sales::index');
+    $routes->get('/', 'Sales::create');         // POS directo al entrar
+    $routes->get('historial', 'Sales::index');  // Historial de ventas
     $routes->get('crear', 'Sales::create');
     $routes->get('datos-rifa', 'Sales::datosRifa');
     $routes->get('buscar-numero', 'Sales::buscarNumero');
+    $routes->get('boletas', 'Sales::boletas');
     $routes->post('/', 'Sales::store');
     $routes->get('(:num)/registrar-pago', 'Sales::formRegistrarPago/$1');
     $routes->post('(:num)/registrar-pago', 'Sales::registrarPago/$1');
@@ -168,3 +187,38 @@ $routes->group('roles', ['filter' => 'auth'], static function ($routes) {
     $routes->get('permisos/(:num)', 'Roles::permisos/$1');
     $routes->post('actualizar-permisos/(:num)', 'Roles::actualizarPermisos/$1');
 });
+
+// MI CUENTA: Perfil
+$routes->group('perfil', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Profile::index');
+    $routes->post('/', 'Profile::update');
+    $routes->post('password', 'Profile::password');
+});
+
+// CONFIGURACIÓN: Datos de la empresa
+$routes->group('configuracion', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Settings::index');
+    $routes->post('/', 'Settings::update');
+});
+
+// ADMINISTRAR TIENDA PÚBLICA
+$routes->group('mi-tienda', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'StoreSettings::index');
+    $routes->post('/', 'StoreSettings::update');
+});
+
+// GANANCIAS
+$routes->group('ganancias', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Earnings::index');
+});
+
+// SOPORTE (admin)
+$routes->group('soporte', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Support::index');
+    $routes->get('(:segment)', 'Support::show/$1');
+    $routes->post('responder', 'Support::respond');
+    $routes->post('estado', 'Support::setStatus');
+});
+
+// IDIOMA de la interfaz (es/en)
+$routes->get('idioma/(:segment)', 'Language::switch/$1');

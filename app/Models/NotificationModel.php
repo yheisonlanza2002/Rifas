@@ -29,7 +29,8 @@ class NotificationModel extends Model
 
     public function forUser(int $userId): self
     {
-        return $this->where('notifiable_type', 'App\Models\User')
+        // Acepta ambos valores por compatibilidad con filas antiguas y nuevas
+        return $this->whereIn('notifiable_type', ['App\Models\UserModel', 'App\Models\User'])
             ->where('notifiable_id', $userId);
     }
 

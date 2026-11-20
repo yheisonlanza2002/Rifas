@@ -46,6 +46,12 @@ class Notifications extends BaseController
 
         $this->notificationModel->markAsRead($id);
 
+        // Si la notificación contiene una URL de destino (ej: confirmar venta/pago), redirigir directamente
+        $data = json_decode($notification['data'] ?? '{}', true) ?: [];
+        if (!empty($data['url'])) {
+            return redirect()->to($data['url']);
+        }
+
         return redirect()->to(base_url('notificaciones'))
             ->with('success', 'Notificación marcada como leída.');
     }

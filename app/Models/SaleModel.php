@@ -17,6 +17,7 @@ class SaleModel extends Model
         'status', 'quantity', 'subtotal', 'discount',
         'tax_amount', 'commission_amount', 'total', 'paid_amount',
         'pending_amount', 'currency', 'notes',
+        'terms_accepted', 'age_confirmed',
         'sold_at', 'expires_at', 'cancelled_at',
     ];
 

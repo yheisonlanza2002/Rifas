@@ -3,14 +3,37 @@
 <?= $this->section('content') ?>
 <link rel="stylesheet" href="<?= base_url('assets/css/sales/pos.css') ?>">
 
+<!-- SUBMENÚ DE NAVEGACIÓN DE VENTAS -->
+<div class="card border-0 shadow-sm mb-4">
+	<div class="card-body p-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+		<ul class="nav nav-pills gap-1">
+			<li class="nav-item">
+				<a class="nav-link active fw-bold py-2 px-3" href="<?= base_url('ventas') ?>">
+					<i class="bx bx-store-alt me-1"></i> Punto de Venta (POS)
+				</a>
+			</li>
+			<li class="nav-item">
+				<a class="nav-link text-secondary fw-semibold py-2 px-3" href="<?= base_url('ventas/historial') ?>">
+					<i class="bx bx-history me-1"></i> Historial de Ventas
+				</a>
+			</li>
+			<li class="nav-item">
+				<a class="nav-link text-warning fw-semibold py-2 px-3 position-relative" href="<?= base_url('ventas/historial?status=PENDING') ?>">
+					<i class="bx bx-time-five me-1"></i> Confirmar Compras
+				</a>
+			</li>
+		</ul>
+		<div class="d-none d-md-block text-muted small pe-2">
+			<i class="bx bx-info-circle me-1"></i> Ventas en tiempo real
+		</div>
+	</div>
+</div>
+
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
 	<div>
-		<h4 class="mb-1">Nueva Venta</h4>
-		<p class="text-muted mb-0">Elige la rifa, busca el número del participante y cobra.</p>
+		<h4 class="mb-1 fw-bold"><i class="bx bx-cart text-primary me-2"></i>Nueva Venta</h4>
+		<p class="text-muted mb-0 small">Elige la rifa, busca números y asigna al participante para cobrar.</p>
 	</div>
-	<a href="<?= base_url('ventas') ?>" class="btn btn-outline-secondary px-4">
-		<i class="bx bx-history me-1"></i> Historial de ventas
-	</a>
 </div>
 
 <div class="row g-3 pos-layout">
@@ -58,27 +81,92 @@
 			</div>
 		</div>
 
-		<!-- 2. Buscar número -->
+		<!-- 2. Elegir números -->
 		<div class="card pos-card">
 			<div class="card-header d-flex justify-content-between align-items-center">
-				<h6 class="mb-0 fw-bold"><span class="pos-step">2</span> Buscar número</h6>
+				<h6 class="mb-0 fw-bold"><span class="pos-step">2</span> Elegir números</h6>
 				<small class="text-muted" id="searchHint">El número se rellena con ceros según la rifa</small>
 			</div>
 			<div class="card-body">
 				<div class="input-group input-group-lg pos-search">
-					<input type="text" id="posSearch" class="form-control" placeholder="Ej: 1425"
-						   inputmode="numeric" autocomplete="off" disabled>
+					<input type="text" id="posSearch" class="form-control" placeholder="Buscar por número o código (ej: 02, B-1-0002)"
+						   autocomplete="off" disabled>
 					<button class="btn btn-primary" id="btnSearch" type="button" disabled>
 						<i class="bx bx-search me-1"></i>Buscar
 					</button>
 				</div>
+
+				<div class="pos-random-bar">
+					<button type="button" class="btn btn-outline-primary btn-sm fw-semibold" data-random="1" disabled>
+						<i class="bx bx-shuffle me-1"></i>1 al azar
+					</button>
+					<button type="button" class="btn btn-outline-primary btn-sm fw-semibold" data-random="2" disabled>
+						<i class="bx bx-shuffle me-1"></i>2 al azar
+					</button>
+					<button type="button" class="btn btn-outline-primary btn-sm fw-semibold" data-random="5" disabled>
+						<i class="bx bx-shuffle me-1"></i>5 al azar
+					</button>
+					<button type="button" class="btn btn-outline-primary btn-sm fw-semibold" data-random="10" disabled>
+						<i class="bx bx-shuffle me-1"></i>10 al azar
+					</button>
+					<small class="text-muted ms-auto">o toca una boleta de la lista</small>
+				</div>
+
 				<div id="searchResult" class="mt-3"></div>
+
+				<div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+					<small class="fw-bold text-uppercase text-muted" style="letter-spacing:.06em">Boletas disponibles</small>
+					<small class="text-muted" id="gridHint">—</small>
+				</div>
+				<div id="ticketGrid" class="ticket-grid">
+					<div class="text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Elige una rifa para ver las boletas</div>
+				</div>
 			</div>
 		</div>
 	</div>
 
-	<!-- 3. Carrito -->
+	<!-- 3. Vista previa + Carrito -->
 	<div class="col-xl-4">
+		<!-- Vista previa de la boleta -->
+		<div class="card pos-card mb-3">
+			<div class="card-header d-flex justify-content-between align-items-center">
+				<h6 class="mb-0 fw-bold"><i class="bx bx-show me-1"></i>Vista previa de la boleta</h6>
+				<small class="text-muted" id="previewHint">—</small>
+			</div>
+			<div class="card-body">
+				<div class="pos-preview">
+					<div class="pos-preview-head">
+						<span class="pos-preview-brand"><i class="bx bxs-coupon"></i> BOLETA OFICIAL</span>
+						<span class="pos-preview-code" id="pvCode">—</span>
+					</div>
+					<div class="pos-preview-participant">
+						<span class="pv-avatar"><i class="bx bx-user"></i></span>
+						<span class="pv-part">
+							<small>Participante</small>
+							<strong id="pvParticipant">Sin seleccionar</strong>
+						</span>
+						<span class="pv-price" id="pvPrice">—</span>
+					</div>
+					<div class="pos-preview-body">
+						<div class="pos-preview-label">
+							<i class="bx bxs-trophy"></i> Números de la suerte
+							<span class="pv-opp" id="pvOpp"></span>
+						</div>
+						<div class="pos-preview-nums" id="pvNums">
+							<span class="pv-placeholder">Agrega una boleta para ver sus números</span>
+						</div>
+					</div>
+					<div class="pos-preview-img">
+						<div class="pv-img-box">
+							<img id="pvPrizeImg" class="d-none" alt="Premio">
+							<span class="pv-img-placeholder" id="pvImgPh"><i class="bx bx-gift"></i></span>
+						</div>
+						<div class="pv-caption" id="pvCaption">—</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
 		<div class="card pos-card pos-cart">
 			<div class="card-header d-flex justify-content-between align-items-center">
 				<h6 class="mb-0 fw-bold"><span class="pos-step">3</span> Carrito</h6>
@@ -92,9 +180,19 @@
 
 				<div id="cartItems"></div>
 
-				<div class="cart-total mt-2 pt-3 border-top d-none" id="cartTotalWrap">
-					<span>Total</span>
-					<span id="cartTotal">$ 0</span>
+				<div class="cart-total mt-2 pt-2 border-top d-none" id="cartTotalWrap">
+					<div class="d-flex justify-content-between text-muted small mb-1">
+						<span>Subtotal:</span>
+						<span id="cartSubtotal">$ 0</span>
+					</div>
+					<div class="d-flex justify-content-between text-success small mb-1 d-none" id="cartDiscountRow">
+						<span id="cartDiscountLbl">Descuento Promo:</span>
+						<span id="cartDiscount">-$ 0</span>
+					</div>
+					<div class="d-flex justify-content-between fw-bold fs-5 pt-1 border-top">
+						<span>Total:</span>
+						<span id="cartTotal" class="text-primary">$ 0</span>
+					</div>
 				</div>
 
 				<hr>
@@ -201,7 +299,12 @@ document.addEventListener('DOMContentLoaded', function () {
 	const state = {
 		raffleId: null,
 		raffle: null,
-		cart: []
+		prize: null,
+		stats: null,
+		promotions: [],
+		cart: [],
+		gridTickets: [],
+		lastResult: null
 	};
 
 	const money = (v) => '$ ' + Number(v).toLocaleString('es-CO', { maximumFractionDigits: 2 });
@@ -221,10 +324,14 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (!id) {
 			state.raffleId = null;
 			state.raffle = null;
+			state.prize = null;
+			state.stats = null;
 			$('rafflePanel').classList.add('d-none');
 			setSearchEnabled(false);
+			clearGrid();
 			clearCart(true);
 			updateConfirm();
+			updatePreview();
 			return;
 		}
 
@@ -234,6 +341,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		}
 
 		state.raffleId = id;
+		clearGrid();
 		fetch('<?= base_url('ventas/datos-rifa') ?>?raffle_id=' + id)
 			.then((r) => r.json())
 			.then((data) => {
@@ -242,8 +350,13 @@ document.addEventListener('DOMContentLoaded', function () {
 					return;
 				}
 				state.raffle = data.raffle;
+				state.prize = data.prize;
+				state.stats = data.stats;
+				state.promotions = data.promotions || [];
 				renderRaffle(data);
 				setSearchEnabled(data.stats.total > 0);
+				loadGrid();
+				updatePreview();
 				updateConfirm();
 			})
 			.catch(() => showToast('Error cargando la rifa', 'error'));
@@ -306,6 +419,159 @@ document.addEventListener('DOMContentLoaded', function () {
 	function setSearchEnabled(on) {
 		$('posSearch').disabled = !on;
 		$('btnSearch').disabled = !on;
+		document.querySelectorAll('[data-random]').forEach((b) => { b.disabled = !on; });
+	}
+
+	// ---------- 2b. Grid de boletas disponibles ----------
+	function clearGrid() {
+		state.gridTickets = [];
+		$('ticketGrid').innerHTML = '<div class="text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Cargando boletas...</div>';
+		$('gridHint').textContent = '—';
+	}
+
+	function loadGrid() {
+		const wrap = $('ticketGrid');
+		wrap.innerHTML = '<div class="text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Cargando boletas...</div>';
+
+		fetch('<?= base_url('ventas/boletas') ?>?raffle_id=' + state.raffleId + '&limit=30')
+			.then((r) => r.json())
+			.then((d) => {
+				if (!d.ok) {
+					wrap.innerHTML = '';
+					showToast(d.message || 'No se pudieron cargar las boletas', 'error');
+					return;
+				}
+				state.gridTickets = d.tickets || [];
+				renderGrid();
+
+				const avail = state.stats ? state.stats.AVAILABLE : state.gridTickets.length;
+				$('gridHint').textContent = state.gridTickets.length > 0
+					? (avail > state.gridTickets.length
+						? 'Mostrando ' + state.gridTickets.length + ' de ' + avail.toLocaleString('es-CO') + ' disponibles'
+						: state.gridTickets.length + ' disponibles')
+					: 'Sin boletas disponibles';
+			})
+			.catch(() => {
+				wrap.innerHTML = '<div class="text-muted small">Error cargando las boletas</div>';
+				showToast('Error cargando las boletas', 'error');
+			});
+	}
+
+	function renderGrid() {
+		const wrap = $('ticketGrid');
+
+		if (state.gridTickets.length === 0) {
+			wrap.innerHTML = '<div class="text-muted small">No hay boletas disponibles para esta rifa.</div>';
+			return;
+		}
+
+		wrap.innerHTML = state.gridTickets.map((t) => {
+			const inCart = state.cart.some((c) => c.id === t.id);
+			return '<button type="button" class="ticket-btn' + (inCart ? ' selected' : '') + '" data-grid="' + t.id + '">' +
+				'<span class="tnums">' + t.numbers.map(escapeHtml).join(' · ') + '</span>' +
+				'<span class="tmeta"><span class="tcode">' + escapeHtml(t.code) + '</span><span class="tprice">' + money(t.price) + '</span></span>' +
+			'</button>';
+		}).join('');
+
+		wrap.querySelectorAll('[data-grid]').forEach((btn) => {
+			btn.addEventListener('click', function () {
+				const id = parseInt(this.getAttribute('data-grid'), 10);
+				const t = state.gridTickets.find((x) => x.id === id);
+				if (!t) return;
+
+				if (state.cart.some((c) => c.id === id)) {
+					removeFromCart(id);
+				} else {
+					addToCart(t);
+				}
+			});
+		});
+	}
+
+	function syncGrid() {
+		$('ticketGrid').querySelectorAll('[data-grid]').forEach((btn) => {
+			const id = parseInt(btn.getAttribute('data-grid'), 10);
+			btn.classList.toggle('selected', state.cart.some((c) => c.id === id));
+		});
+	}
+
+	// ---------- 2c. Selección aleatoria ----------
+	function pickRandom(n) {
+		if (!state.raffleId) {
+			showToast('Primero elige la rifa', 'warning');
+			return;
+		}
+		const btns = document.querySelectorAll('[data-random]');
+		btns.forEach((b) => { b.disabled = true; });
+
+		fetch('<?= base_url('ventas/boletas') ?>?raffle_id=' + state.raffleId + '&random=' + n)
+			.then((r) => r.json())
+			.then((d) => {
+				btns.forEach((b) => { b.disabled = false; });
+				if (!d.ok) {
+					showToast(d.message || 'No se pudieron elegir boletas', 'error');
+					return;
+				}
+				const fresh = (d.tickets || []).filter((t) => !state.cart.some((c) => c.id === t.id));
+				if (fresh.length === 0) {
+					showToast('No hay boletas disponibles para elegir', 'info');
+					return;
+				}
+				fresh.forEach((t) => state.cart.push({ id: t.id, code: t.code, price: t.price, numbers: t.numbers }));
+				renderCart();
+				showToast(fresh.length + (fresh.length === 1 ? ' boleta al azar agregada' : ' boletas al azar agregadas'), 'success');
+			})
+			.catch(() => {
+				btns.forEach((b) => { b.disabled = false; });
+				showToast('Error al elegir boletas al azar', 'error');
+			});
+	}
+
+	document.querySelectorAll('[data-random]').forEach((btn) => {
+		btn.addEventListener('click', function () {
+			pickRandom(parseInt(this.getAttribute('data-random'), 10));
+		});
+	});
+
+	// ---------- 2d. Vista previa de la boleta ----------
+	function updatePreview() {
+		// Participante
+		const sel = $('posParticipant');
+		$('pvParticipant').textContent = sel.value
+			? sel.options[sel.selectedIndex].text.trim()
+			: 'Sin seleccionar';
+
+		// Boleta (la última agregada)
+		const t = state.cart.length ? state.cart[state.cart.length - 1] : null;
+		if (t) {
+			$('pvCode').textContent = t.code;
+			$('pvPrice').textContent = money(t.price);
+			$('pvNums').innerHTML = t.numbers.map((n) =>
+				'<span class="pv-num">' + escapeHtml(n) + '</span>'
+			).join('');
+			$('pvOpp').textContent = t.numbers.length +
+				(t.numbers.length === 1 ? ' oportunidad' : ' oportunidades');
+		} else {
+			$('pvCode').textContent = '—';
+			$('pvPrice').textContent = '—';
+			$('pvNums').innerHTML = '<span class="pv-placeholder">Agrega una boleta para ver sus números</span>';
+			$('pvOpp').textContent = '';
+		}
+
+		// Premio
+		const p = state.prize;
+		if (p && p.image) {
+			$('pvPrizeImg').src = p.image;
+			$('pvPrizeImg').classList.remove('d-none');
+			$('pvImgPh').classList.add('d-none');
+		} else {
+			$('pvPrizeImg').classList.add('d-none');
+			$('pvImgPh').classList.remove('d-none');
+		}
+		$('pvCaption').textContent = p ? p.name : 'Sin premio registrado';
+
+		// Rifa
+		$('previewHint').textContent = state.raffle ? state.raffle.code : '—';
 	}
 
 	// ---------- 2. Buscar número ----------
@@ -353,36 +619,41 @@ document.addEventListener('DOMContentLoaded', function () {
 	});
 
 	function renderResult(t) {
+		state.lastResult = t;
 		const st = STATUS[t.status] || { label: t.status, cls: 'bg-secondary' };
 		const inCart = state.cart.some((c) => c.id === t.id);
 		const clase = t.status === 'AVAILABLE' ? 'is-available' : (t.status === 'SOLD' ? 'is-sold' : 'is-reserved');
+		const matchedNum = t.matched || t.searched;
 
-		const numeros = t.numbers.map((n) =>
-			'<span class="badge ' + (n === t.searched ? 'badge-num searched' : 'badge-num') + '">' + escapeHtml(n) + '</span>'
-		).join('');
+		const numeros = t.numbers.map((n) => {
+			const isMatch = (n === matchedNum || n === t.searched);
+			return '<span class="badge ' + (isMatch ? 'bg-primary fs-6 px-3 py-1 font-monospace shadow-sm' : 'bg-light text-dark border fs-6 px-3 py-1 font-monospace') + '">' +
+				escapeHtml(n) + (isMatch ? ' <small class="font-10 ms-1 fw-normal">(buscado)</small>' : '') + '</span>';
+		}).join(' ');
 
 		let accion = '';
 		if (t.status === 'AVAILABLE') {
 			accion = inCart
 				? '<button class="btn btn-sm btn-success" disabled><i class="bx bx-check me-1"></i>En el carrito</button>'
-				: '<button class="btn btn-sm btn-primary" data-add="' + t.id + '"><i class="bx bx-cart-plus me-1"></i>Agregar</button>';
+				: '<button class="btn btn-sm btn-primary" data-add="' + t.id + '"><i class="bx bx-cart-plus me-1"></i>Agregar al carrito</button>';
 		} else {
-			accion = '<span class="badge ' + st.cls + '">' + st.label + '</span>';
+			accion = '<div class="d-flex align-items-center gap-2">' +
+				'<span class="badge ' + st.cls + '">' + st.label + '</span>' +
+				'<button class="btn btn-sm btn-outline-primary" type="button" onclick="document.querySelector(\'[data-random=\\\'1\\\']\').click()"><i class="bx bx-shuffle me-1"></i>Elegir 1 al azar</button>' +
+			'</div>';
 		}
 
 		$('searchResult').innerHTML =
-			'<div class="pos-num-card ' + clase + '">' +
-				'<div class="pos-num-main">' +
+			'<div class="pos-num-card ' + clase + ' p-3 rounded-3 border">' +
+				'<div class="pos-num-main d-flex justify-content-between align-items-center mb-2">' +
 					'<div>' +
-						'<div class="pos-num-big">' + escapeHtml(t.searched) + '</div>' +
-						'<div class="small text-muted">Boleta ' + escapeHtml(t.code) + ' · ' + money(t.price) + '</div>' +
+						'<div class="fw-bold fs-5 text-dark">Boleta ' + escapeHtml(t.code) + '</div>' +
+						'<div class="small text-muted">' + money(t.price) + ' · ' + t.numbers.length + (t.numbers.length === 1 ? ' oportunidad' : ' oportunidades de ganar') + '</div>' +
 					'</div>' +
 					accion +
 				'</div>' +
-				(t.numbers.length > 1
-					? '<div class="small text-muted mt-2 mb-1">Esta boleta incluye ' + t.numbers.length + ' oportunidades de ganar:</div>'
-					: '') +
-				'<div class="pos-numbers">' + numeros + '</div>' +
+				'<div class="small text-muted mb-2">Números de esta boleta:</div>' +
+				'<div class="d-flex flex-wrap gap-2">' + numeros + '</div>' +
 			'</div>';
 
 		const btn = $('searchResult').querySelector('[data-add]');
@@ -403,20 +674,19 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (state.cart.some((c) => c.id === t.id)) return;
 		state.cart.push({ id: t.id, code: t.code, price: t.price, numbers: t.numbers });
 		renderCart();
-		renderResult(t);
+		// solo re-renderizar la tarjeta si es la boleta visible en el buscador
+		if (state.lastResult && state.lastResult.id === t.id) {
+			renderResult(t);
+		}
 		showToast('Boleta ' + t.code + ' agregada al carrito', 'success');
 	}
 
 	function removeFromCart(id) {
 		state.cart = state.cart.filter((c) => c.id !== id);
 		renderCart();
-		// refrescar el botón del resultado actual
-		const btn = $('searchResult').querySelector('[data-add]');
-		if (btn) {
-			const tid = parseInt(btn.getAttribute('data-add'), 10);
-			if (state.cart.some((c) => c.id === tid)) {
-				btn.outerHTML = '<button class="btn btn-sm btn-success" disabled><i class="bx bx-check me-1"></i>En el carrito</button>';
-			}
+		// refrescar la tarjeta de resultado si era esa boleta
+		if (state.lastResult && state.lastResult.id === id) {
+			renderResult(state.lastResult);
 		}
 	}
 
@@ -451,8 +721,43 @@ document.addEventListener('DOMContentLoaded', function () {
 			});
 		});
 
-		const total = state.cart.reduce((sum, c) => sum + Number(c.price), 0);
+		const subtotal = state.cart.reduce((sum, c) => sum + Number(c.price), 0);
+		let discount = 0;
+		let appliedPromo = null;
+
+		if (state.promotions && state.promotions.length > 0) {
+			const n = state.cart.length;
+			state.promotions.forEach((p) => {
+				const minTickets = parseInt(p.min_tickets, 10);
+				if (n >= minTickets) {
+					let discVal = 0;
+					if (p.discount_type === 'PERCENT') {
+						discVal = subtotal * (parseFloat(p.discount_value) / 100);
+					} else {
+						discVal = Math.min(parseFloat(p.discount_value), subtotal);
+					}
+					if (discVal > discount) {
+						discount = discVal;
+						appliedPromo = p;
+					}
+				}
+			});
+		}
+
+		const total = Math.max(0, subtotal - discount);
+
+		$('cartSubtotal').textContent = money(subtotal);
+		if (discount > 0 && appliedPromo) {
+			$('cartDiscountRow').classList.remove('d-none');
+			$('cartDiscountLbl').textContent = 'Promo (' + appliedPromo.name + '):';
+			$('cartDiscount').textContent = '-' + money(discount);
+		} else {
+			$('cartDiscountRow').classList.add('d-none');
+		}
+
 		$('cartTotal').textContent = money(total);
+		syncGrid();
+		updatePreview();
 		updateConfirm();
 	}
 
@@ -462,7 +767,10 @@ document.addEventListener('DOMContentLoaded', function () {
 		updateConfirm();
 	});
 
-	$('posParticipant').addEventListener('change', updateConfirm);
+	$('posParticipant').addEventListener('change', function () {
+		updateConfirm();
+		updatePreview();
+	});
 
 	function updateConfirm() {
 		const ok = state.raffleId && state.cart.length > 0 && $('posParticipant').value !== '';
@@ -482,16 +790,43 @@ document.addEventListener('DOMContentLoaded', function () {
 			return;
 		}
 
-		const total = state.cart.reduce((sum, c) => sum + Number(c.price), 0);
+		const subtotal = state.cart.reduce((sum, c) => sum + Number(c.price), 0);
+		let discount = 0;
+		let appliedPromo = null;
+		if (state.promotions && state.promotions.length > 0) {
+			const n = state.cart.length;
+			state.promotions.forEach((p) => {
+				const minTickets = parseInt(p.min_tickets, 10);
+				if (n >= minTickets) {
+					let discVal = 0;
+					if (p.discount_type === 'PERCENT') {
+						discVal = subtotal * (parseFloat(p.discount_value) / 100);
+					} else {
+						discVal = Math.min(parseFloat(p.discount_value), subtotal);
+					}
+					if (discVal > discount) {
+						discount = discVal;
+						appliedPromo = p;
+					}
+				}
+			});
+		}
+		const total = Math.max(0, subtotal - discount);
 		const label = method === 'CASH' ? 'Efectivo' : (method === 'TRANSFER' ? 'Transferencia' : 'Crédito (pagará después)');
+
+		let htmlResumen = '<div class="text-start small">' +
+			'<b>Boletas:</b> ' + state.cart.length + '<br>' +
+			'<b>Subtotal:</b> ' + money(subtotal) + '<br>';
+		if (discount > 0 && appliedPromo) {
+			htmlResumen += '<b class="text-success">Descuento (' + appliedPromo.name + '):</b> -' + money(discount) + '<br>';
+		}
+		htmlResumen += '<b>Total a cobrar:</b> ' + money(total) + '<br>' +
+			'<b>Método de Pago:</b> ' + label +
+			'</div>';
 
 		Swal.fire({
 			title: '¿Confirmar venta?',
-			html: '<div class="text-start small">' +
-				'<b>Boletas:</b> ' + state.cart.length + '<br>' +
-				'<b>Total:</b> ' + money(total) + '<br>' +
-				'<b>Pago:</b> ' + label +
-				'</div>',
+			html: htmlResumen,
 			icon: 'question',
 			showCancelButton: true,
 			confirmButtonColor: '#198754',
@@ -562,6 +897,7 @@ document.addEventListener('DOMContentLoaded', function () {
 				bootstrap.Modal.getOrCreateInstance($('modalParticipante')).hide();
 				form.reset();
 				updateConfirm();
+				updatePreview();
 				showToast('Participante creado', 'success');
 			})
 			.catch(() => {
@@ -579,6 +915,8 @@ document.addEventListener('DOMContentLoaded', function () {
 			.replace(/>/g, '&gt;')
 			.replace(/"/g, '&quot;');
 	}
+
+	updatePreview();
 });
 </script>
 <?= $this->endSection() ?>

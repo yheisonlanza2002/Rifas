@@ -1,8 +1,46 @@
 $(function() {
 	"use strict";
-	new PerfectScrollbar(".app-container"),
-	new PerfectScrollbar(".header-message-list"),
-	new PerfectScrollbar(".header-notifications-list"),
+
+	// PerfectScrollbar lanza error si el selector no existe, lo que rompía
+	// todos los handlers siguientes (submenu, cerrar sidebar, modo noche, etc.)
+	function initScrollbar(selector) {
+		try {
+			var el = document.querySelector(selector);
+			if (el && typeof PerfectScrollbar !== 'undefined') {
+				new PerfectScrollbar(el);
+			}
+		} catch (e) {}
+	}
+	initScrollbar(".app-container");
+	initScrollbar(".header-message-list");
+	initScrollbar(".header-notifications-list");
+
+	// ---- Tema persistente (modo noche no se pierde al recargar/cambiar de módulo) ----
+	var THEME_CLASSES = ["light-theme", "dark-theme", "semi-dark", "minimal-theme"];
+	var THEME_RADIOS = {
+		"light-theme": "#lightmode",
+		"dark-theme": "#darkmode",
+		"semi-dark": "#semidark",
+		"minimal-theme": "#minimaltheme"
+	};
+
+	function applyTheme(theme) {
+		if (THEME_CLASSES.indexOf(theme) === -1) return;
+		$("html").removeClass(THEME_CLASSES.join(" ")).addClass(theme);
+		try { localStorage.setItem("app-theme", theme); } catch (e) {}
+		$(".dark-mode-icon i").attr("class", theme === "dark-theme" ? "bx bx-sun" : "bx bx-moon");
+		$(THEME_RADIOS[theme]).prop("checked", true);
+	}
+
+	// Sincronizar ícono del header y radio del switcher con el tema ya aplicado por head.php
+	(function () {
+		var theme = null;
+		try { theme = localStorage.getItem("app-theme"); } catch (e) {}
+		if (theme && THEME_CLASSES.indexOf(theme) !== -1) {
+			$(".dark-mode-icon i").attr("class", theme === "dark-theme" ? "bx bx-sun" : "bx bx-moon");
+			$(THEME_RADIOS[theme]).prop("checked", true);
+		}
+	})();
 
 
 	    $(".mobile-search-icon").on("click", function() {
@@ -21,15 +59,8 @@ $(function() {
 
 
 		$(".dark-mode").on("click", function() {
-
-			if($(".dark-mode-icon i").attr("class") == 'bx bx-sun') {
-				$(".dark-mode-icon i").attr("class", "bx bx-moon");
-				$("html").attr("class", "light-theme")
-			} else {
-				$(".dark-mode-icon i").attr("class", "bx bx-sun");
-				$("html").attr("class", "dark-theme")
-			}
-
+			var currentlyDark = $(".dark-mode-icon i").attr("class") == 'bx bx-sun';
+			applyTheme(currentlyDark ? "light-theme" : "dark-theme");
 		}), 
 
 		
@@ -84,13 +115,13 @@ $(function() {
 		}), $(".close-switcher").on("click", function() {
 			$(".switcher-wrapper").removeClass("switcher-toggled")
 		}), $("#lightmode").on("click", function() {
-			$("html").attr("class", "light-theme")
+			applyTheme("light-theme")
 		}), $("#darkmode").on("click", function() {
-			$("html").attr("class", "dark-theme")
+			applyTheme("dark-theme")
 		}), $("#semidark").on("click", function() {
-			$("html").attr("class", "semi-dark")
+			applyTheme("semi-dark")
 		}), $("#minimaltheme").on("click", function() {
-			$("html").attr("class", "minimal-theme")
+			applyTheme("minimal-theme")
 		}), $("#headercolor1").on("click", function() {
 			$("html").addClass("color-header headercolor1"), $("html").removeClass("headercolor2 headercolor3 headercolor4 headercolor5 headercolor6 headercolor7 headercolor8")
 		}), $("#headercolor2").on("click", function() {
@@ -119,37 +150,20 @@ $(function() {
 	$('#sidebarcolor7').click(theme7);
 	$('#sidebarcolor8').click(theme8);
 
-	function theme1() {
-		$('html').attr('class', 'color-sidebar sidebarcolor1');
+	function setSidebarColor(n) {
+		var classes = [];
+		for (var i = 1; i <= 8; i++) classes.push("sidebarcolor" + i);
+		$("html").addClass("color-sidebar sidebarcolor" + n).removeClass(classes.join(" "));
 	}
 
-	function theme2() {
-		$('html').attr('class', 'color-sidebar sidebarcolor2');
-	}
-
-	function theme3() {
-		$('html').attr('class', 'color-sidebar sidebarcolor3');
-	}
-
-	function theme4() {
-		$('html').attr('class', 'color-sidebar sidebarcolor4');
-	}
-
-	function theme5() {
-		$('html').attr('class', 'color-sidebar sidebarcolor5');
-	}
-
-	function theme6() {
-		$('html').attr('class', 'color-sidebar sidebarcolor6');
-	}
-
-	function theme7() {
-		$('html').attr('class', 'color-sidebar sidebarcolor7');
-	}
-
-	function theme8() {
-		$('html').attr('class', 'color-sidebar sidebarcolor8');
-	}
+	function theme1() { setSidebarColor(1); }
+	function theme2() { setSidebarColor(2); }
+	function theme3() { setSidebarColor(3); }
+	function theme4() { setSidebarColor(4); }
+	function theme5() { setSidebarColor(5); }
+	function theme6() { setSidebarColor(6); }
+	function theme7() { setSidebarColor(7); }
+	function theme8() { setSidebarColor(8); }
 	
 	
 });

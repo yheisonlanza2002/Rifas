@@ -1526,4 +1526,223 @@ class Validation extends BaseConfig
             ],
         ],
     ];
+
+    // ========================================================================
+    // MI CUENTA: PERFIL, CONFIGURACIÓN Y TIENDA
+    // ========================================================================
+
+    /** Actualizar datos personales del perfil */
+    public array $profileUpdate = [
+        'id' => [
+            'rules'  => 'required|is_natural_no_zero',
+            'errors' => [
+                'required' => 'Usuario no proporcionado.',
+            ],
+        ],
+        'name' => [
+            'rules'  => 'required|trim|min_length[2]|max_length[100]',
+            'errors' => [
+                'required'   => 'El nombre es obligatorio.',
+                'min_length' => 'El nombre debe tener al menos 2 caracteres.',
+                'max_length' => 'El nombre no puede exceder 100 caracteres.',
+            ],
+        ],
+        'last_name' => [
+            'rules'  => 'permit_empty|trim|max_length[100]',
+            'errors' => [
+                'max_length' => 'El apellido no puede exceder 100 caracteres.',
+            ],
+        ],
+        'email' => [
+            'rules'  => 'required|valid_email|is_unique[users.email,id,{id}]',
+            'errors' => [
+                'required'    => 'El email es obligatorio.',
+                'valid_email' => 'Ingresa un email válido.',
+                'is_unique'   => 'Este email ya está en uso por otro usuario.',
+            ],
+        ],
+        'phone' => [
+            'rules'  => 'permit_empty|trim|max_length[30]',
+            'errors' => [
+                'max_length' => 'El teléfono no puede exceder 30 caracteres.',
+            ],
+        ],
+    ];
+
+    /** Cambiar contraseña desde el perfil */
+    public array $profilePassword = [
+        'current_password' => [
+            'rules'  => 'required',
+            'errors' => [
+                'required' => 'Ingresa tu contraseña actual.',
+            ],
+        ],
+        'password' => [
+            'rules'  => 'required|min_length[8]|max_length[255]',
+            'errors' => [
+                'required'   => 'La nueva contraseña es obligatoria.',
+                'min_length' => 'La contraseña debe tener al menos 8 caracteres.',
+                'max_length' => 'La contraseña no puede exceder 255 caracteres.',
+            ],
+        ],
+        'password_confirm' => [
+            'rules'  => 'required|matches[password]',
+            'errors' => [
+                'required' => 'Confirma la nueva contraseña.',
+                'matches'  => 'Las contraseñas no coinciden.',
+            ],
+        ],
+    ];
+
+    /** Actualizar datos legales de la empresa (Configuración) */
+    public array $companySettings = [
+        'legal_name' => [
+            'rules'  => 'permit_empty|trim|max_length[200]',
+            'errors' => [
+                'max_length' => 'La razón social no puede exceder 200 caracteres.',
+            ],
+        ],
+        'document_type' => [
+            'rules'  => 'permit_empty|trim|max_length[30]',
+            'errors' => [
+                'max_length' => 'El tipo de documento no puede exceder 30 caracteres.',
+            ],
+        ],
+        'document_number' => [
+            'rules'  => 'permit_empty|trim|max_length[50]',
+            'errors' => [
+                'max_length' => 'El NIT/documento no puede exceder 50 caracteres.',
+            ],
+        ],
+        'email' => [
+            'rules'  => 'permit_empty|valid_email',
+            'errors' => [
+                'valid_email' => 'Ingresa un email válido.',
+            ],
+        ],
+        'phone' => [
+            'rules'  => 'permit_empty|trim|max_length[30]',
+            'errors' => [
+                'max_length' => 'El teléfono no puede exceder 30 caracteres.',
+            ],
+        ],
+        'address' => [
+            'rules'  => 'permit_empty|trim|max_length[255]',
+            'errors' => [
+                'max_length' => 'La dirección no puede exceder 255 caracteres.',
+            ],
+        ],
+        'city' => [
+            'rules'  => 'permit_empty|trim|max_length[100]',
+            'errors' => [
+                'max_length' => 'La ciudad no puede exceder 100 caracteres.',
+            ],
+        ],
+        'department' => [
+            'rules'  => 'permit_empty|trim|max_length[100]',
+            'errors' => [
+                'max_length' => 'El departamento no puede exceder 100 caracteres.',
+            ],
+        ],
+        'country' => [
+            'rules'  => 'required|trim|max_length[100]',
+            'errors' => [
+                'required'   => 'El país es obligatorio.',
+                'max_length' => 'El país no puede exceder 100 caracteres.',
+            ],
+        ],
+    ];
+
+    /** Administrar tienda pública (Mi Tienda) */
+    public array $storeSettings = [
+        'id' => [
+            'rules'  => 'required|is_natural_no_zero',
+            'errors' => [
+                'required' => 'Empresa no proporcionada.',
+            ],
+        ],
+        'name' => [
+            'rules'  => 'required|trim|min_length[2]|max_length[150]',
+            'errors' => [
+                'required'   => 'El nombre de la tienda es obligatorio.',
+                'min_length' => 'El nombre debe tener al menos 2 caracteres.',
+                'max_length' => 'El nombre no puede exceder 150 caracteres.',
+            ],
+        ],
+        'slug' => [
+            'rules'  => 'required|regex_match[/^[a-z0-9]+(?:-[a-z0-9]+)*$/]|max_length[180]|is_unique[companies.slug,id,{id}]',
+            'errors' => [
+                'required'      => 'El identificador (slug) es obligatorio.',
+                'regex_match'   => 'Solo minúsculas, números y guiones. Ej: mi-tienda',
+                'max_length'    => 'El identificador no puede exceder 180 caracteres.',
+                'is_unique'     => 'Este identificador ya está en uso por otra tienda.',
+            ],
+        ],
+        'description' => [
+            'rules'  => 'permit_empty|trim|max_length[1000]',
+            'errors' => [
+                'max_length' => 'La descripción no puede exceder 1000 caracteres.',
+            ],
+        ],
+        'whatsapp' => [
+            'rules'  => 'permit_empty|regex_match[/^[0-9+\s\-()]{7,20}$/]',
+            'errors' => [
+                'regex_match' => 'WhatsApp no válido. Ej: 573001234567',
+            ],
+        ],
+        'primary_color' => [
+            'rules'  => 'permit_empty|regex_match[/^#[0-9A-Fa-f]{6}$/]',
+            'errors' => [
+                'regex_match' => 'Color no válido. Ej: #2563eb',
+            ],
+        ],
+    ];
+
+    public array $supportCreate = [
+        'name' => [
+            'rules'  => 'required|trim|max_length[120]',
+            'errors' => [
+                'required'  => 'El nombre es obligatorio.',
+                'max_length' => 'El nombre no puede exceder 120 caracteres.',
+            ],
+        ],
+        'email' => [
+            'rules'  => 'required|trim|valid_email|max_length[160]',
+            'errors' => [
+                'required'   => 'El correo es obligatorio.',
+                'valid_email'=> 'Ingresa un correo válido.',
+                'max_length' => 'El correo no puede exceder 160 caracteres.',
+            ],
+        ],
+        'phone' => [
+            'rules'  => 'permit_empty|trim|max_length[30]',
+            'errors' => [
+                'max_length' => 'El teléfono no puede exceder 30 caracteres.',
+            ],
+        ],
+        'subject' => [
+            'rules'  => 'required|trim|max_length[200]',
+            'errors' => [
+                'required'   => 'El asunto es obligatorio.',
+                'max_length' => 'El asunto no puede exceder 200 caracteres.',
+            ],
+        ],
+        'message' => [
+            'rules'  => 'required|trim|max_length[5000]',
+            'errors' => [
+                'required'   => 'El mensaje es obligatorio.',
+                'max_length' => 'El mensaje no puede exceder 5000 caracteres.',
+            ],
+        ],
+    ];
+
+    public array $supportReply = [
+        'message' => [
+            'rules'  => 'required|trim|max_length[5000]',
+            'errors' => [
+                'required'   => 'Escribe un mensaje para responder.',
+                'max_length' => 'El mensaje no puede exceder 5000 caracteres.',
+            ],
+        ],
+    ];
 }

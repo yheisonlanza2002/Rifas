@@ -7,7 +7,7 @@
 		<nav aria-label="breadcrumb">
 			<ol class="breadcrumb mb-0 p-0">
 				<li class="breadcrumb-item"><a href="<?= base_url('dashboard') ?>"><i class="bx bx-home-alt"></i></a></li>
-				<li class="breadcrumb-item"><a href="<?= base_url('ventas') ?>">Ventas</a></li>
+				<li class="breadcrumb-item"><a href="<?= base_url('ventas/historial') ?>">Historial de Ventas</a></li>
 				<li class="breadcrumb-item active" aria-current="page">Registrar Pago</li>
 			</ol>
 		</nav>
@@ -88,7 +88,7 @@
 						<hr>
 						<div class="d-flex gap-2">
 							<button type="submit" class="btn btn-success px-4"><i class="bx bx-check"></i> Registrar pago</button>
-							<a href="<?= base_url('ventas') ?>" class="btn btn-outline-secondary px-4"><i class="bx bx-arrow-back"></i> Volver</a>
+							<a href="<?= base_url('ventas/historial') ?>" class="btn btn-outline-secondary px-4"><i class="bx bx-arrow-back"></i> Volver</a>
 						</div>
 					</div>
 				</form>

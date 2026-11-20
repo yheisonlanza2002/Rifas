@@ -1,3 +1,28 @@
+<?php
+// Datos de la empresa/tienda para el layout público
+$storeCompany  = null;
+$storeSettings = [];
+try {
+    $storeCompany = \Config\Database::connect()->table('companies')
+        ->where('status', 'ACTIVE')
+        ->where('deleted_at', null)
+        ->orderBy('id', 'ASC')
+        ->get()
+        ->getRowArray();
+    if ($storeCompany) {
+        $decoded = json_decode($storeCompany['settings'] ?? '{}', true);
+        $storeSettings = is_array($decoded) ? $decoded : [];
+    }
+} catch (\Throwable $e) {}
+
+$storeName        = $storeCompany['name'] ?? 'Rifas';
+$storeDescription = $storeSettings['description'] ?? 'Plataforma oficial de venta de boletas y sorteos transparentes. Participa de forma segura desde cualquier lugar con medios de pago digitales en línea y transferencias.';
+$storeWhatsapp    = $storeSettings['whatsapp'] ?? '';
+$storeColor       = $storeSettings['primary_color'] ?? '';
+$storeLogo        = !empty($storeSettings['logo'])
+    ? base_url('uploads/company/' . basename($storeSettings['logo']))
+    : base_url('assets/images/logo-icon.png');
+?>
 <!doctype html>
 <html lang="es">
 <head>
@@ -66,7 +91,59 @@
         .store-footer a:hover {
             color: #fff;
         }
+        .whatsapp-float {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background-color: #25d366;
+            color: white;
+            border-radius: 50px;
+            text-align: center;
+            font-size: 28px;
+            box-shadow: 0 4px 15px rgba(37, 211, 102, 0.4);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px 10px 15px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 14px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .whatsapp-float:hover {
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(37, 211, 102, 0.6);
+        }
+        .whatsapp-float i {
+            font-size: 24px;
+        }
+        /* Resaltado de casillas legales pendientes en el checkout */
+        .terms-missing {
+            border-color: #dc3545 !important;
+            box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.25);
+            animation: termsPulse 0.45s ease-in-out 2;
+            background-color: #fff5f5 !important;
+        }
+        @keyframes termsPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .doc-content { line-height: 1.7; }
+        .doc-content h1, .doc-content h2, .doc-content h3 { margin-top: 1.2em; }
     </style>
+    <?php if (!empty($storeColor)): ?>
+    <style>
+        .store-hero {
+            background: linear-gradient(135deg, <?= esc($storeColor) ?> 0%, <?= esc($storeColor) ?>cc 55%, #0f172a 100%) !important;
+        }
+        .btn-primary {
+            background-color: <?= esc($storeColor) ?> !important;
+            border-color: <?= esc($storeColor) ?> !important;
+        }
+    </style>
+    <?php endif; ?>
     <?= $this->renderSection('styles') ?>
 </head>
 <body>
@@ -76,8 +153,8 @@
         <div class="container">
             <div class="d-flex align-items-center justify-content-between">
                 <a href="<?= base_url('tienda') ?>" class="d-flex align-items-center gap-2 text-decoration-none">
-                    <img src="<?= base_url('assets/images/logo-icon.png') ?>" alt="Logo" width="38" height="38">
-                    <span class="fs-4 fw-bold text-dark tracking-wide">Rifas</span>
+                    <img src="<?= $storeLogo ?>" alt="Logo" width="38" height="38" style="border-radius: 8px; object-fit: cover;">
+                    <span class="fs-4 fw-bold text-dark tracking-wide"><?= esc($storeName) ?></span>
                 </a>
 
                 <div class="d-flex align-items-center gap-3">
@@ -122,11 +199,11 @@
             <div class="row g-4 mb-4">
                 <div class="col-md-5">
                     <div class="d-flex align-items-center gap-2 mb-3">
-                        <img src="<?= base_url('assets/images/logo-icon.png') ?>" alt="Logo" width="32">
-                        <span class="fs-5 fw-bold text-white">Rifas</span>
+                        <img src="<?= $storeLogo ?>" alt="Logo" width="32" style="border-radius: 6px; object-fit: cover;">
+                        <span class="fs-5 fw-bold text-white"><?= esc($storeName) ?></span>
                     </div>
                     <p class="small text-secondary mb-3">
-                        Plataforma oficial de venta de boletas y sorteos transparentes. Participa de forma segura desde cualquier lugar con medios de pago digitales en línea y transferencias.
+                        <?= esc($storeDescription) ?>
                     </p>
                     <div class="d-flex gap-2">
                         <span class="badge bg-dark border text-light"><i class='bx bx-shield-quarter me-1'></i> Pagos 100% Seguros</span>
@@ -139,6 +216,10 @@
                     <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                         <li><a href="<?= base_url('tienda') ?>"><i class='bx bx-chevron-right'></i> Ver Rifas Activas</a></li>
                         <li><a href="<?= base_url('tienda/consultar') ?>"><i class='bx bx-chevron-right'></i> Consultar Mis Boletas</a></li>
+                        <li><a href="<?= base_url('tienda/soporte') ?>"><i class='bx bx-chevron-right'></i> Soporte</a></li>
+                        <li><a href="<?= base_url('tienda/documentos/terminos') ?>"><i class='bx bx-chevron-right'></i> Términos y Condiciones</a></li>
+                        <li><a href="<?= base_url('tienda/documentos/privacidad') ?>"><i class='bx bx-chevron-right'></i> Política de Privacidad</a></li>
+                        <li><a href="<?= base_url('tienda/documentos/bases') ?>"><i class='bx bx-chevron-right'></i> Bases de la Rifa</a></li>
                     </ul>
                 </div>
 
@@ -157,11 +238,17 @@
             <hr class="border-secondary opacity-25">
 
             <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between small text-secondary pt-2">
-                <span>&copy; <?= date('Y') ?> Rifas. Todos los derechos reservados.</span>
+                <span>&copy; <?= date('Y') ?> <?= esc($storeName) ?>. Todos los derechos reservados.</span>
                 <span>Juega con responsabilidad. Prohibida la venta a menores de edad.</span>
             </div>
         </div>
     </footer>
+
+    <!-- BOTÓN FLOTANTE DE WHATSAPP -->
+    <a href="<?= $storeWhatsapp !== '' ? 'https://wa.me/' . $storeWhatsapp : 'https://wa.me/?text=' . urlencode('¡Hola! Tengo una consulta sobre las rifas disponibles.') ?>" target="_blank" class="whatsapp-float shadow-lg">
+        <i class='bx bxl-whatsapp'></i>
+        <span>¿Ayuda? Escríbenos</span>
+    </a>
 
     <!-- Bootstrap Bundle JS -->
     <script src="<?= base_url('assets/js/bootstrap.bundle.min.js') ?>"></script>

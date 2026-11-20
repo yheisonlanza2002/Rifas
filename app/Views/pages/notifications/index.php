@@ -44,7 +44,8 @@
 					<div class="list-group-item list-group-item-action <?= $n['read_at'] ? '' : 'list-group-item-primary' ?>">
 						<div class="d-flex w-100 justify-content-between">
 							<h6 class="mb-1">
-								<?= esc($n['type']) ?>
+								<?php $ndata = json_decode($n['data'] ?? '', true) ?: []; ?>
+								<?= esc($ndata['title'] ?? $n['type']) ?>
 								<?php if (!$n['read_at']): ?>
 									<span class="badge bg-danger ms-2">Nueva</span>
 								<?php endif; ?>
@@ -52,10 +53,7 @@
 							<small class="text-muted"><?= date('d/m/Y H:i', strtotime($n['created_at'])) ?></small>
 						</div>
 						<p class="mb-1">
-							<?php
-							$data = json_decode($n['data'], true);
-							echo esc($data['message'] ?? $n['data']);
-							?>
+							<?php echo esc($ndata['message'] ?? $n['data']); ?>
 						</p>
 						<div class="d-flex gap-2 mt-2">
 							<?php if (!$n['read_at']): ?>
