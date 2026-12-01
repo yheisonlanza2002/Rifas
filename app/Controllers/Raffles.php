@@ -91,11 +91,31 @@ class Raffles extends BaseController
 
         $companyId = (int) session()->get('company_id');
 
+        // Límites del plan de suscripción
+        $activeRaffles = (int) $this->raffleModel
+            ->forCompany($companyId)
+            ->where('status', 'ACTIVE')
+            ->countAllResults();
+        if ($this->planLimitExceeded('raffles_active', $activeRaffles)) {
+            $plan = $this->currentPlan();
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Tu plan ' . ($plan['name'] ?? '') . ' permite máximo ' . $this->planLimit('raffles_active') . ' rifa(s) activa(s). Actualiza tu plan para crear más.');
+        }
+
         $cantidad = (int) $post['ticket_quantity'];
         $numerosPorBoleta = (int) $post['numbers_per_ticket'];
         $longitud = (int) $post['number_length'];
         $totalNumeros = $cantidad * $numerosPorBoleta;
         $maxCombinaciones = pow(10, $longitud);
+
+        $ticketsLimit = $this->planLimit('tickets_per_raffle');
+        if ($ticketsLimit !== null && $ticketsLimit >= 0 && $cantidad > $ticketsLimit) {
+            $plan = $this->currentPlan();
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Tu plan ' . ($plan['name'] ?? '') . ' permite máximo ' . number_format($ticketsLimit) . ' boletas por rifa. Solicita un plan superior.');
+        }
 
         if ($totalNumeros > $maxCombinaciones) {
             return redirect()->back()

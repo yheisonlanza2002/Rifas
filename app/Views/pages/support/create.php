@@ -6,7 +6,7 @@
 
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0">
-                <li class="breadcrumb-item"><a href="<?= base_url('tienda') ?>">Inicio</a></li>
+                <li class="breadcrumb-item"><a href="<?= store_home_url() ?>">Inicio</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Soporte</li>
             </ol>
         </nav>

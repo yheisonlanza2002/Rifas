@@ -25,9 +25,27 @@ class PaymentGateways extends BaseController
         $this->gatewayModel = new PaymentGatewayModel();
     }
 
-    public function index(): string
+    /**
+     * Las pasarelas de pago las gestiona EXCLUSIVAMENTE la plataforma
+     * (SUPER_ADMIN). Los administradores de empresa ni las ven ni las tocan.
+     */
+    private function guardPlatformOnly()
     {
-        $companyId = (int) session()->get('company_id');
+        if (!$this->isSuperAdmin()) {
+            return redirect()->to(base_url('dashboard'))
+                ->with('error', 'Las pasarelas de pago las configura la plataforma. Contacta a soporte si necesitas una.');
+        }
+
+        return null;
+    }
+
+    public function index()
+    {
+        if (($guard = $this->guardPlatformOnly()) !== null) {
+            return $guard;
+        }
+
+        $companyId = $this->companyId();
 
         $gateways = $this->gatewayModel
             ->forCompany($companyId)
@@ -48,8 +66,12 @@ class PaymentGateways extends BaseController
         ]);
     }
 
-    public function create(): string
+    public function create()
     {
+        if (($guard = $this->guardPlatformOnly()) !== null) {
+            return $guard;
+        }
+
         return view('pages/payment_gateways/create', [
             'title'    => 'Crear Pasarela - Rifas',
             'statuses' => self::STATUSES,
@@ -58,6 +80,10 @@ class PaymentGateways extends BaseController
 
     public function store()
     {
+        if (($guard = $this->guardPlatformOnly()) !== null) {
+            return $guard;
+        }
+
         if (!$this->validateData($this->request->getPost(), 'gatewayCreate')) {
             return redirect()->back()
                 ->withInput()
@@ -65,12 +91,23 @@ class PaymentGateways extends BaseController
                 ->with('error', 'Revisa los errores del formulario.');
         }
 
+        // Límite de pasarelas del plan de suscripción
+        $companyId = $this->companyId();
+        $currentGateways = (int) $this->gatewayModel->forCompany($companyId)->countAllResults();
+        if ($this->planLimitExceeded('payment_gateways', $currentGateways)) {
+            $plan = $this->currentPlan();
+            $limit = $this->planLimit('payment_gateways');
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Tu plan ' . ($plan['name'] ?? '') . ' permite máximo ' . $limit . ' pasarela(s) de pago. Actualiza tu plan para añadir más.');
+        }
+
         $post   = $this->request->getPost();
         $config = $this->extractConfig($post['driver'] ?? '', $post['config'] ?? []);
 
         $this->gatewayModel->insert([
             'uuid'              => $this->generateUuid(),
-            'company_id'        => session()->get('company_id'),
+            'company_id'        => $companyId,
             'name'              => $post['name'],
             'slug'              => $post['slug'],
             'driver'            => $post['driver'],
@@ -87,6 +124,10 @@ class PaymentGateways extends BaseController
 
     public function edit(int $id)
     {
+        if (($guard = $this->guardPlatformOnly()) !== null) {
+            return $guard;
+        }
+
         $gateway = $this->findGatewayOrFail($id);
         if (!is_array($gateway)) {
             return $gateway;
@@ -101,6 +142,10 @@ class PaymentGateways extends BaseController
 
     public function update(int $id)
     {
+        if (($guard = $this->guardPlatformOnly()) !== null) {
+            return $guard;
+        }
+
         $gateway = $this->findGatewayOrFail($id);
         if (!is_array($gateway)) {
             return $gateway;
@@ -135,6 +180,10 @@ class PaymentGateways extends BaseController
 
     public function delete(int $id)
     {
+        if (($guard = $this->guardPlatformOnly()) !== null) {
+            return $guard;
+        }
+
         $gateway = $this->findGatewayOrFail($id);
         if (!is_array($gateway)) {
             return $gateway;
@@ -184,7 +233,7 @@ class PaymentGateways extends BaseController
 
     private function findGatewayOrFail(int $id)
     {
-        $companyId = (int) session()->get('company_id');
+        $companyId = $this->companyId();
 
         $gateway = $this->gatewayModel
             ->forCompany($companyId)

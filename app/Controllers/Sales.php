@@ -42,6 +42,8 @@ class Sales extends BaseController
         $builder = $this->saleModel
             ->forCompany($companyId)
             ->select('participants.last_name AS participant_last_name', false)
+            ->select("CONCAT(users.name, ' ', IFNULL(users.last_name, '')) AS seller_name", false)
+            ->join('users', 'users.id = sales.seller_id', 'left')
             ->orderBy('sales.id', 'DESC');
 
         if ($status !== '' && array_key_exists($status, self::STATUSES)) {
@@ -58,7 +60,8 @@ class Sales extends BaseController
 
         $sales = $builder->findAll();
 
-        $itemsCount = [];
+        $itemsCount  = [];
+        $raffleNames = [];
         if ($sales !== []) {
             $ids = array_column($sales, 'id');
             $rows = $this->db->table('sale_items')
@@ -71,15 +74,29 @@ class Sales extends BaseController
             foreach ($rows as $row) {
                 $itemsCount[(int) $row['sale_id']] = (int) $row['total_items'];
             }
+
+            $raffleRows = $this->db->table('sale_items si')
+                ->select('si.sale_id, GROUP_CONCAT(DISTINCT r.name ORDER BY r.name SEPARATOR ", ") AS raffle_names', false)
+                ->join('tickets t', 't.id = si.ticket_id')
+                ->join('raffles r', 'r.id = t.raffle_id')
+                ->whereIn('si.sale_id', $ids)
+                ->groupBy('si.sale_id')
+                ->get()
+                ->getResultArray();
+
+            foreach ($raffleRows as $row) {
+                $raffleNames[(int) $row['sale_id']] = (string) $row['raffle_names'];
+            }
         }
 
         return view('pages/sales/index', [
-            'title'       => 'Ventas - Rifas',
-            'sales'       => $sales,
-            'itemsCount'  => $itemsCount,
-            'statuses'    => self::STATUSES,
-            'filterStatus'=> $status,
-            'filterQ'     => $q,
+            'title'        => 'Ventas - Rifas',
+            'sales'        => $sales,
+            'itemsCount'   => $itemsCount,
+            'raffleNames'  => $raffleNames,
+            'statuses'     => self::STATUSES,
+            'filterStatus' => $status,
+            'filterQ'      => $q,
         ]);
     }
 
@@ -444,6 +461,7 @@ class Sales extends BaseController
                 'uuid'              => $this->generateUuid(),
                 'company_id'        => $companyId,
                 'participant_id'    => $participantId,
+                'seller_id'         => (int) (session()->get('user_id') ?? 0) ?: null,
                 'sale_code'         => $this->generarCodigoVenta(),
                 'status'            => 'PENDING',
                 'quantity'          => $countTickets,
@@ -676,6 +694,90 @@ class Sales extends BaseController
             ->where('status', 'ACTIVE')
             ->orderBy('name', 'ASC')
             ->findAll();
+    }
+
+    /**
+     * Detalle JSON de una venta: comprador, vendedor, boletas/números y pagos.
+     */
+    public function detalle(int $id)
+    {
+        $companyId = (int) session()->get('company_id');
+        $sale      = $this->saleModel->forCompany($companyId)->find($id);
+
+        if (!$sale) {
+            return $this->response->setJSON(['ok' => false, 'message' => 'La venta no existe.'])->setStatusCode(404);
+        }
+
+        $saleId = (int) $sale['id'];
+
+        $participant = $this->db->table('participants')
+            ->select('name, last_name, phone, document_type, document_number, email')
+            ->where('id', $sale['participant_id'])
+            ->get()
+            ->getRowArray();
+
+        $sellerName = null;
+        if (!empty($sale['seller_id'])) {
+            $seller = $this->db->table('users')
+                ->select("CONCAT(name, ' ', IFNULL(last_name, '')) AS full_name", false)
+                ->where('id', $sale['seller_id'])
+                ->get()
+                ->getRowArray();
+            $sellerName = $seller['full_name'] ?? null;
+        }
+
+        $items = $this->db->table('sale_items si')
+            ->select('t.id AS ticket_id, t.code AS ticket_code, t.price, r.name AS raffle_name, r.code AS raffle_code', false)
+            ->join('tickets t', 't.id = si.ticket_id')
+            ->join('raffles r', 'r.id = t.raffle_id')
+            ->where('si.sale_id', $saleId)
+            ->orderBy('si.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $ticketIds = array_map('intval', array_column($items, 'ticket_id'));
+        $numsMap   = [];
+        if ($ticketIds !== []) {
+            $nums = $this->db->table('ticket_numbers')
+                ->select('ticket_id, number', false)
+                ->whereIn('ticket_id', $ticketIds)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+            foreach ($nums as $n) {
+                $numsMap[(int) $n['ticket_id']][] = $n['number'];
+            }
+        }
+        foreach ($items as &$it) {
+            $it['numbers'] = $numsMap[(int) $it['ticket_id']] ?? [];
+        }
+        unset($it);
+
+        $payments = $this->db->table('payments')
+            ->select('amount, payment_method, status, paid_at, created_at', false)
+            ->where('sale_id', $saleId)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return $this->response->setJSON([
+            'ok'          => true,
+            'sale'        => [
+                'code'           => $sale['sale_code'],
+                'status'         => $sale['status'],
+                'currency'       => $sale['currency'],
+                'total'          => (float) $sale['total'],
+                'paid_amount'    => (float) $sale['paid_amount'],
+                'pending_amount' => (float) $sale['pending_amount'],
+                'created_at'     => $sale['created_at'],
+                'sold_at'        => $sale['sold_at'] ?? null,
+                'notes'          => $sale['notes'] ?? null,
+            ],
+            'participant' => $participant,
+            'seller_name' => $sellerName,
+            'items'       => $items,
+            'payments'    => $payments,
+        ]);
     }
 
     private function findSaleOrFail(int $id)

@@ -65,7 +65,7 @@
     <!-- BREADCRUMB -->
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb small">
-            <li class="breadcrumb-item"><a href="<?= base_url('tienda') ?>" class="text-decoration-none">Rifas</a></li>
+            <li class="breadcrumb-item"><a href="<?= store_home_url() ?>" class="text-decoration-none">Rifas</a></li>
             <li class="breadcrumb-item active text-dark fw-semibold"><?= esc($raffle['name']) ?></li>
         </ol>
     </nav>
@@ -113,10 +113,38 @@
 
                             <h3 class="fw-bold text-dark mb-1"><?= esc($raffle['name']) ?></h3>
 
-                            <?php if ($mainPrize && !empty($mainPrize['value'])): ?>
-                                <div class="text-primary fw-extrabold fs-5 mb-2">
-                                    Valorado en: $ <?= number_format((float) $mainPrize['value'], 0, ',', '.') ?>
+                            <?php if ($mainPrize && (float) ($mainPrize['current_value'] ?? $mainPrize['value'] ?? 0) > 0): ?>
+                                <?php
+                                $enJuego  = (float) ($mainPrize['current_value'] ?? $mainPrize['value']);
+                                $baseVal  = (float) ($mainPrize['value'] ?? 0);
+                                $acumula  = ($mainPrize['accumulation_mode'] ?? 'NONE') === 'ACCUMULATIVE';
+                                $diasJuega = (int) ($mainPrize['recurrence_days'] ?? 0);
+                                ?>
+                                <div class="fw-extrabold fs-5 mb-1 <?= $enJuego > $baseVal ? 'text-danger' : 'text-primary' ?>">
+                                    <?php if ($enJuego > $baseVal): ?>
+                                        Acumulado al día: $ <?= number_format($enJuego, 0, ',', '.') ?>
+                                    <?php else: ?>
+                                        Valorado en: $ <?= number_format($enJuego, 0, ',', '.') ?>
+                                    <?php endif; ?>
                                 </div>
+                                <?php if ($mainPrize['prize_type'] === 'MONEY'): ?>
+                                    <div class="d-flex flex-wrap gap-2 mb-2">
+                                        <span class="badge <?= $acumula ? 'bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25' : 'bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25' ?> fw-semibold">
+                                            <i class='bx <?= $acumula ? 'bx-trending-up' : 'bx-reload' ?> me-1'></i>
+                                            <?= $acumula ? 'Premio acumulativo' : 'Premio fijo' ?>
+                                        </span>
+                                        <?php if ($diasJuega > 0): ?>
+                                            <span class="badge bg-light text-dark border fw-semibold">
+                                                <i class='bx bx-refresh me-1'></i> Cada <?= $diasJuega ?> días
+                                            </span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($mainPrize['next_draw_at'])): ?>
+                                            <span class="badge bg-light text-dark border fw-semibold">
+                                                <i class='bx bx-calendar-event me-1'></i> Próximo sorteo: <?= date('d/m/Y', strtotime($mainPrize['next_draw_at'])) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
                             <?php endif; ?>
 
                             <?php if (!empty($raffle['description'])): ?>
@@ -185,22 +213,103 @@
                 <?php endif; ?>
             </div>
 
+            <!-- ÚLTIMO RESULTADO OFICIAL / PRÓXIMO SORTEO -->
+            <?php if (!empty($lastDraw) || !empty($nextDraw)): ?>
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                    <div class="p-4">
+                        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2 flex-wrap">
+                            <i class='bx bx-trophy text-warning fs-5'></i>
+                            <?= !empty($lastDraw) ? 'Último Resultado Oficial' : 'Próximo Sorteo' ?>
+                            <?php if (!empty($lastDraw)): ?>
+                                <small class="text-muted fw-normal ms-auto">
+                                    <i class='bx bx-calendar me-1'></i><?= date('d/m/Y H:i', strtotime($lastDraw['executed_at'] ?? $lastDraw['scheduled_at'])) ?>
+                                </small>
+                            <?php endif; ?>
+                        </h6>
+
+                        <?php if (!empty($lastDraw)): ?>
+                            <?php if (!empty($lastDraw['lottery_result'])): ?>
+                                <div class="text-center mb-3">
+                                    <div class="text-muted font-11 text-uppercase fw-bold mb-1">Número oficial sorteado</div>
+                                    <span class="badge bg-dark fs-3 px-4 py-2"><?= esc($lastDraw['lottery_result']) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if (!empty($lastWinners)): ?>
+                                <div class="alert alert-success border-0 rounded-3 mb-2 d-flex align-items-start gap-2">
+                                    <i class='bx bxs-party fs-4'></i>
+                                    <div>
+                                        <strong>¡Tenemos ganador!</strong>
+                                        <?php foreach ($lastWinners as $lw): ?>
+                                            <div class="small">
+                                                <?= esc(trim(($lw['participant_name'] ?? '') . ' ' . ($lw['last_name'] ?? '')) ?: 'Participante') ?>
+                                                — <?= esc($lw['prize_name'] ?? 'Premio') ?>
+                                                <?php if (!empty($lw['number'])): ?>
+                                                    · Número <strong><?= esc($lw['number']) ?></strong>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            <?php else: ?>
+                                <div class="alert alert-warning border-0 rounded-3 mb-2 d-flex align-items-start gap-2">
+                                    <i class='bx bx-info-circle fs-4'></i>
+                                    <div class="small">
+                                        Nadie vendió el número<?= !empty($lastDraw['lottery_result']) ? ' <strong>' . esc($lastDraw['lottery_result']) . '</strong>' : '' ?> en esta fecha.
+                                        <strong>El juego continúa</strong> — sigue participando para la próxima fecha.
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+
+                        <?php if (!empty($nextDraw)): ?>
+                            <div class="d-flex align-items-center gap-2 small text-muted">
+                                <i class='bx bx-time-five text-primary fs-5'></i>
+                                Próximo sorteo: <strong class="text-dark"><?= date('d/m/Y g:i A', strtotime($nextDraw['scheduled_at'])) ?></strong>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <!-- PREMIOS SECUNDARIOS SI EXISTEN -->
             <?php if (count($prizes) > 1): ?>
                 <div class="card border-0 shadow-sm rounded-4 mb-4 p-3 bg-white">
                     <h6 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                        <i class='bx bx-award text-warning fs-5'></i> Todos los Premios de este Sorteo
+                        <i class='bx bx-award text-warning fs-5'></i> Premios de este Sorteo (<?= count($prizes) ?>)
                     </h6>
                     <div class="row g-2">
                         <?php foreach ($prizes as $idx => $prz): ?>
+                            <?php
+                            $esMoney   = ($prz['prize_type'] ?? 'PRIZE') === 'MONEY';
+                            $enJuego   = (float) ($prz['current_value'] ?? $prz['value'] ?? 0);
+                            $baseVal   = (float) ($prz['value'] ?? 0);
+                            $acumula   = ($prz['accumulation_mode'] ?? 'NONE') === 'ACCUMULATIVE';
+                            $diasJuega = (int) ($prz['recurrence_days'] ?? 0);
+                            ?>
                             <div class="col-md-6">
-                                <div class="p-2 px-3 border rounded-3 bg-light d-flex align-items-center gap-2">
-                                    <div class="badge bg-secondary rounded-circle px-2 py-1"><?= $idx + 1 ?></div>
+                                <div class="p-2 px-3 border rounded-3 bg-light d-flex align-items-center gap-2 h-100">
+                                    <div class="badge <?= $idx === 0 ? 'bg-warning text-dark' : 'bg-secondary' ?> rounded-circle px-2 py-1"><?= $idx + 1 ?></div>
                                     <div class="flex-grow-1 overflow-hidden">
                                         <div class="fw-semibold small text-truncate"><?= esc($prz['name'] ?? $prz['title'] ?? '') ?></div>
-                                        <?php if (!empty($prz['value'])): ?>
-                                            <div class="text-primary font-12 fw-bold">$ <?= number_format((float) $prz['value'], 0, ',', '.') ?></div>
+                                        <?php if ($enJuego > 0): ?>
+                                            <div class="<?= $enJuego > $baseVal ? 'text-danger' : 'text-primary' ?> font-12 fw-bold">
+                                                $ <?= number_format($enJuego, 0, ',', '.') ?>
+                                                <?php if ($enJuego > $baseVal): ?><span class="font-11 fw-normal text-muted">(acumulado)</span><?php endif; ?>
+                                            </div>
                                         <?php endif; ?>
+                                        <div class="text-muted font-11">
+                                            <?php if ($esMoney && $diasJuega > 0): ?>
+                                                <?= $acumula ? 'Acumulativo' : 'Fijo' ?> · se juega cada <?= $diasJuega ?> días
+                                                <?php if (!empty($prz['next_draw_at'])): ?>
+                                                    · Próximo: <?= date('d/m/Y', strtotime($prz['next_draw_at'])) ?>
+                                                <?php endif; ?>
+                                            <?php elseif ($esMoney): ?>
+                                                Premio en dinero
+                                            <?php else: ?>
+                                                Premio físico
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

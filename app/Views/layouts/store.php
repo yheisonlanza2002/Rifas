@@ -1,27 +1,36 @@
 <?php
 // Datos de la empresa/tienda para el layout público
-$storeCompany  = null;
-$storeSettings = [];
-try {
-    $storeCompany = \Config\Database::connect()->table('companies')
-        ->where('status', 'ACTIVE')
-        ->where('deleted_at', null)
-        ->orderBy('id', 'ASC')
-        ->get()
-        ->getRowArray();
-    if ($storeCompany) {
-        $decoded = json_decode($storeCompany['settings'] ?? '{}', true);
-        $storeSettings = is_array($decoded) ? $decoded : [];
+// $storeCompany viene del controlador (null = super admin/directorio → branding genérico)
+if (!isset($storeCompany)) {
+    $storeCompany = null;
+    try {
+        $storeCompany = \Config\Database::connect()->table('companies')
+            ->where('status', 'ACTIVE')
+            ->where('deleted_at', null)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getRowArray();
+    } catch (\Throwable $e) {
+        $storeCompany = null;
     }
-} catch (\Throwable $e) {}
+}
+$storeSettings = [];
+if (is_array($storeCompany) && $storeCompany) {
+    $decoded = json_decode($storeCompany['settings'] ?? '{}', true);
+    $storeSettings = is_array($decoded) ? $decoded : [];
+}
 
-$storeName        = $storeCompany['name'] ?? 'Rifas';
+$storeName        = is_array($storeCompany) ? ($storeCompany['name'] ?? 'Rifas') : 'Rifas';
 $storeDescription = $storeSettings['description'] ?? 'Plataforma oficial de venta de boletas y sorteos transparentes. Participa de forma segura desde cualquier lugar con medios de pago digitales en línea y transferencias.';
 $storeWhatsapp    = $storeSettings['whatsapp'] ?? '';
 $storeColor       = $storeSettings['primary_color'] ?? '';
 $storeLogo        = !empty($storeSettings['logo'])
     ? base_url('uploads/company/' . basename($storeSettings['logo']))
     : base_url('assets/images/logo-icon.png');
+// Home de la tienda preservando el contexto de empresa actual
+$storeHomeUrl = !empty($storeCompany['slug'])
+    ? base_url('tienda?empresa=' . urlencode($storeCompany['slug']))
+    : base_url('tienda');
 ?>
 <!doctype html>
 <html lang="es">
@@ -152,13 +161,13 @@ $storeLogo        = !empty($storeSettings['logo'])
     <nav class="store-navbar">
         <div class="container">
             <div class="d-flex align-items-center justify-content-between">
-                <a href="<?= base_url('tienda') ?>" class="d-flex align-items-center gap-2 text-decoration-none">
+                <a href="<?= $storeHomeUrl ?>" class="d-flex align-items-center gap-2 text-decoration-none">
                     <img src="<?= $storeLogo ?>" alt="Logo" width="38" height="38" style="border-radius: 8px; object-fit: cover;">
                     <span class="fs-4 fw-bold text-dark tracking-wide"><?= esc($storeName) ?></span>
                 </a>
 
                 <div class="d-flex align-items-center gap-3">
-                    <a href="<?= base_url('tienda') ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 d-none d-sm-inline-flex align-items-center gap-1">
+                    <a href="<?= $storeHomeUrl ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 d-none d-sm-inline-flex align-items-center gap-1">
                         <i class='bx bx-gift'></i> Rifas Disponibles
                     </a>
                     <a href="<?= base_url('tienda/consultar') ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1">
@@ -214,7 +223,7 @@ $storeLogo        = !empty($storeSettings['logo'])
                 <div class="col-md-3 ms-auto">
                     <h6 class="text-white fw-bold mb-3">Enlaces Rápidos</h6>
                     <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                        <li><a href="<?= base_url('tienda') ?>"><i class='bx bx-chevron-right'></i> Ver Rifas Activas</a></li>
+                        <li><a href="<?= $storeHomeUrl ?>"><i class='bx bx-chevron-right'></i> Ver Rifas Activas</a></li>
                         <li><a href="<?= base_url('tienda/consultar') ?>"><i class='bx bx-chevron-right'></i> Consultar Mis Boletas</a></li>
                         <li><a href="<?= base_url('tienda/soporte') ?>"><i class='bx bx-chevron-right'></i> Soporte</a></li>
                         <li><a href="<?= base_url('tienda/documentos/terminos') ?>"><i class='bx bx-chevron-right'></i> Términos y Condiciones</a></li>

@@ -6,7 +6,7 @@
 
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0">
-                <li class="breadcrumb-item"><a href="<?= base_url('tienda') ?>">Inicio</a></li>
+                <li class="breadcrumb-item"><a href="<?= store_home_url() ?>">Inicio</a></li>
                 <li class="breadcrumb-item active" aria-current="page"><?= esc($heading) ?></li>
             </ol>
         </nav>
@@ -22,7 +22,7 @@
                 <hr>
                 <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                     <small class="text-muted">Última actualización: <?= date('d/m/Y') ?></small>
-                    <a href="<?= base_url('tienda') ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                    <a href="<?= store_home_url() ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3">
                         <i class='bx bx-arrow-back me-1'></i> Volver a la Tienda
                     </a>
                 </div>

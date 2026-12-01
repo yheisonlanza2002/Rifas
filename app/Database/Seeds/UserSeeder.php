@@ -13,6 +13,9 @@ class UserSeeder extends Seeder
 
         $companyId = $db->table('companies')->where('slug', 'rifas-demo')->get()->getRow('id');
 
+        // Único usuario sembrado: el SUPER_ADMIN (proveedor del software).
+        // Los administradores de cada empresa (tenant) se crean cuando el
+        // cliente paga su suscripción (aprobación manual o flujo de la landing).
         $users = [
             [
                 'email'    => 'admin@rifas.com',
@@ -20,13 +23,6 @@ class UserSeeder extends Seeder
                 'name'     => 'Administrador',
                 'last_name' => 'Sistema',
                 'role'     => 'SUPER_ADMIN',
-            ],
-            [
-                'email'    => 'vendedor@rifas.com',
-                'password' => 'vendedor123',
-                'name'     => 'Vendedor',
-                'last_name' => 'Demo',
-                'role'     => 'SELLER',
             ],
         ];
 
@@ -44,6 +40,7 @@ class UserSeeder extends Seeder
                 'email'         => $u['email'],
                 'phone'         => '3000000000',
                 'password_hash' => password_hash($u['password'], PASSWORD_DEFAULT),
+                'password_encrypted' => encrypt_password($u['password']),
                 'timezone'      => 'America/Bogota',
                 'locale'        => 'es_CO',
                 'status'        => 'ACTIVE',

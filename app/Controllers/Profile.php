@@ -7,7 +7,7 @@ class Profile extends BaseController
     /**
      * GET /perfil — Datos personales y cambio de contraseña
      */
-    public function index(): string
+    public function index()
     {
         $userId = (int) session()->get('user_id');
 
@@ -102,6 +102,7 @@ class Profile extends BaseController
 
         $this->db->table('users')->where('id', $userId)->update([
             'password_hash' => password_hash($this->request->getPost('password'), PASSWORD_DEFAULT),
+            'password_encrypted' => encrypt_password((string) $this->request->getPost('password')),
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 

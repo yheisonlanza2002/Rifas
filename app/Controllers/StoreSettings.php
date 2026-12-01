@@ -9,8 +9,13 @@ class StoreSettings extends BaseController
     /**
      * GET /mi-tienda — Administrar tienda pública
      */
-    public function index(): string
+    public function index()
     {
+        if (!$this->planFeature('store_enabled', true)) {
+            return redirect()->to(base_url('dashboard'))
+                ->with('error', 'Tu plan de suscripción no incluye tienda pública. Actualiza tu plan para habilitarla.');
+        }
+
         $company = $this->getCompany();
 
         if (!$company) {
@@ -31,6 +36,11 @@ class StoreSettings extends BaseController
      */
     public function update()
     {
+        if (!$this->planFeature('store_enabled', true)) {
+            return redirect()->to(base_url('dashboard'))
+                ->with('error', 'Tu plan de suscripción no incluye tienda pública.');
+        }
+
         $company = $this->getCompany();
 
         if (!$company) {

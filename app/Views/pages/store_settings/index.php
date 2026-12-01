@@ -19,7 +19,7 @@
 <div class="row">
 	<div class="col-xl-10 mx-auto">
 		<h6 class="mb-0 text-uppercase">Administrar Mi Tienda</h6>
-		<p class="text-muted font-13">Define el nombre, logo y presentación que verán tus clientes en <a href="<?= base_url('tienda') ?>" target="_blank">la tienda pública</a>.</p>
+		<p class="text-muted font-13">Define el nombre, logo y presentación que verán tus clientes en <a href="<?= store_home_url() ?>" target="_blank">la tienda pública</a>.</p>
 		<hr>
 
 		<form method="post" action="<?= base_url('mi-tienda') ?>" enctype="multipart/form-data">
@@ -68,7 +68,7 @@
 								<?= view('partials/field_error', ['errors' => $errors, 'field' => 'primary_color']) ?>
 							</div>
 							<div class="col-md-3 d-flex align-items-end">
-								<a href="<?= base_url('tienda') ?>" target="_blank" class="btn btn-outline-secondary w-100">
+								<a href="<?= store_home_url() ?>" target="_blank" class="btn btn-outline-secondary w-100">
 									<i class="bx bx-link-external"></i> Ver Tienda
 								</a>
 							</div>

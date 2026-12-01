@@ -13,6 +13,7 @@ $routes->group('auth', static function ($routes) {
     $routes->get('login', 'Auth::login');
     $routes->post('login', 'Auth::attemptLogin');
     $routes->get('logout', 'Auth::logout');
+    $routes->get('verificar-sesion', 'Auth::verificarSesion');
     $routes->get('register', 'Auth::register');
     $routes->get('forgot-password', 'Auth::forgotPassword');
     $routes->get('reset-password', 'Auth::resetPassword');
@@ -37,6 +38,8 @@ $routes->group('tienda', static function ($routes) {
     $routes->post('soporte', 'Support::store');
     $routes->get('soporte/consultar', 'Support::consultar');
     $routes->post('soporte/responder', 'Support::reply');
+    // Tienda por slug de empresa (AL FINAL del grupo): /tienda/demo
+    $routes->get('(:segment)', 'Store::index/$1');
 });
 
 // Componentes (demos - protegidos)
@@ -84,6 +87,8 @@ $routes->group('premios', ['filter' => 'auth'], static function ($routes) {
     $routes->post('/', 'Prizes::store');
     $routes->get('(:num)/editar', 'Prizes::edit/$1');
     $routes->post('(:num)', 'Prizes::update/$1');
+    $routes->get('(:num)/continuar', 'Prizes::continuarCiclo/$1');
+    $routes->get('(:num)/parar', 'Prizes::pararPremio/$1');
     $routes->get('(:num)/eliminar', 'Prizes::delete/$1');
 });
 
@@ -118,9 +123,10 @@ $routes->group('ventas', ['filter' => 'auth'], static function ($routes) {
     $routes->get('buscar-numero', 'Sales::buscarNumero');
     $routes->get('boletas', 'Sales::boletas');
     $routes->post('/', 'Sales::store');
-    $routes->get('(:num)/registrar-pago', 'Sales::formRegistrarPago/$1');
-    $routes->post('(:num)/registrar-pago', 'Sales::registrarPago/$1');
-    $routes->get('(:num)/eliminar', 'Sales::delete/$1');
+$routes->get('(:num)/registrar-pago', 'Sales::formRegistrarPago/$1');
+$routes->post('(:num)/registrar-pago', 'Sales::registrarPago/$1');
+$routes->get('(:num)/detalle', 'Sales::detalle/$1');
+$routes->get('(:num)/eliminar', 'Sales::delete/$1');
 });
 
 // MÓDULO 7: Pagos (solo lectura - reportes)
@@ -131,6 +137,13 @@ $routes->group('pagos', ['filter' => 'auth'], static function ($routes) {
 // MÓDULO: Reportes y Estadísticas
 $routes->group('reportes', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Reports::index');
+});
+
+// MÓDULO: Comisiones y pagos a empleados
+$routes->group('comisiones', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'Commissions::index');
+    $routes->post('configurar', 'Commissions::guardarConfig');
+    $routes->post('pagar', 'Commissions::pagar');
 });
 
 $routes->group('pasarelas', ['filter' => 'auth'], static function ($routes) {
@@ -207,6 +220,11 @@ $routes->group('mi-tienda', ['filter' => 'auth'], static function ($routes) {
     $routes->post('/', 'StoreSettings::update');
 });
 
+// MI SUSCRIPCIÓN (tenant): plan, límites, subdominio
+$routes->group('mi-suscripcion', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('/', 'MySubscription::index');
+});
+
 // GANANCIAS
 $routes->group('ganancias', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Earnings::index');
@@ -215,6 +233,9 @@ $routes->group('ganancias', ['filter' => 'auth'], static function ($routes) {
 // SOPORTE (admin)
 $routes->group('soporte', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Support::index');
+    // Soporte a la plataforma (empresa → nosotros) — ANTES de (:segment)
+    $routes->get('plataforma', 'Support::platformCreate');
+    $routes->post('plataforma', 'Support::platformStore');
     $routes->get('(:segment)', 'Support::show/$1');
     $routes->post('responder', 'Support::respond');
     $routes->post('estado', 'Support::setStatus');
@@ -222,3 +243,40 @@ $routes->group('soporte', ['filter' => 'auth'], static function ($routes) {
 
 // IDIOMA de la interfaz (es/en)
 $routes->get('idioma/(:segment)', 'Language::switch/$1');
+
+// SUPER ADMIN (proveedor del software) — exige rol SUPER_ADMIN
+$routes->group('super-admin', ['filter' => 'superadmin'], static function ($routes) {
+    $routes->get('/', 'SuperAdmin::index');
+    $routes->get('empresas', 'SuperAdmin::companies');
+    $routes->get('empresas/crear', 'SuperAdmin::companyCreate');
+    $routes->post('empresas', 'SuperAdmin::companyStore');
+    $routes->get('empresas/(:num)', 'SuperAdmin::companyShow/$1');
+    $routes->get('empresas/(:num)/editar', 'SuperAdmin::companyEdit/$1');
+    $routes->post('empresas/(:num)', 'SuperAdmin::companyUpdate/$1');
+
+    $routes->get('usuarios', 'SuperAdmin::users');
+    $routes->post('usuarios/(:num)', 'SuperAdmin::userUpdate/$1');
+
+    $routes->get('soporte', 'SuperAdmin::support');
+
+    $routes->get('suscripciones', 'SuperAdmin::subscriptions');
+    $routes->post('suscripciones/(:num)/aprobar', 'SuperAdmin::subscriptionApprove/$1');
+    $routes->post('suscripciones/(:num)/rechazar', 'SuperAdmin::subscriptionReject/$1');
+    $routes->post('suscripciones/asignar', 'SuperAdmin::subscriptionAssign');
+
+    $routes->get('rifas', 'SuperAdmin::raffles');
+    $routes->get('ventas', 'SuperAdmin::sales');
+});
+
+// API PÚBLICA v1 (landing externa — sin auth, sin CSRF, con CORS)
+$routes->group('api/v1', ['filter' => 'cors'], static function ($routes) {
+    $routes->get('planes', 'Api\Subscriptions::planes');
+    $routes->post('suscripciones', 'Api\Subscriptions::crear');
+    $routes->get('suscripciones/estado/(:segment)', 'Api\Subscriptions::estado/$1');
+    $routes->post('suscripciones/activar/(:segment)', 'Api\Subscriptions::activar/$1');
+    // Preflight CORS del navegador
+    $routes->options('planes', static fn () => service('response'));
+    $routes->options('suscripciones', static fn () => service('response'));
+    $routes->options('suscripciones/estado/(:segment)', static fn () => service('response'));
+    $routes->options('suscripciones/activar/(:segment)', static fn () => service('response'));
+});

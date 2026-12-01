@@ -132,7 +132,7 @@ class EmailTemplates extends BaseController
             ->with('success', 'Plantilla eliminada correctamente.');
     }
 
-    public function preview(int $id): string
+    public function preview(int $id)
     {
         $template = $this->findTemplateOrFail($id);
         if (!is_array($template)) {

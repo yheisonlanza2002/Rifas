@@ -5,39 +5,42 @@
 					<div class="mobile-toggle-menu"><i class='bx bx-menu'></i>
 					</div>
 
-					  <div class="search-bar d-lg-block d-none" data-bs-toggle="modal" data-bs-target="#SearchModal">
-					     <a href="avascript:;" class="btn d-flex align-items-center"><i class='bx bx-search'></i><?= lang('Header.search') ?></a>
-					  </div>
+				  <div class="search-bar d-lg-block d-none" data-bs-toggle="modal" data-bs-target="#SearchModal">
+				     <a href="javascript:;" class="btn d-flex align-items-center"><i class='bx bx-search'></i><?= lang('Header.search') ?></a>
+				  </div>
 
-					  <div class="top-menu ms-auto">
-						<ul class="navbar-nav align-items-center gap-1">
-							<li class="nav-item mobile-search-icon d-flex d-lg-none" data-bs-toggle="modal" data-bs-target="#SearchModal">
-								<a class="nav-link" href="avascript:;"><i class='bx bx-search'></i>
-								</a>
-							</li>
-							<li class="nav-item d-none d-sm-flex">
-								<a class="nav-link" href="<?= base_url('tienda') ?>" target="_blank" title="<?= lang('Header.ver_tienda') ?>">
-									<i class='bx bx-store me-1'></i><?= lang('Header.ver_tienda') ?>
-								</a>
-							</li>
-							<?php $headerLocale = service('request')->getLocale(); ?>
-							<li class="nav-item dropdown d-none d-sm-flex">
-								<a class="nav-link dropdown-toggle dropdown-toggle-nocaret" href="#" data-bs-toggle="dropdown" title="<?= lang('Header.idioma') ?>">
-									<i class='bx bx-globe me-1'></i><?= strtoupper($headerLocale) ?>
-								</a>
-								<ul class="dropdown-menu dropdown-menu-end">
-									<li>
-										<a class="dropdown-item d-flex align-items-center gap-2 <?= $headerLocale === 'es' ? 'active' : '' ?>" href="<?= base_url('idioma/es') ?>">
-											<span>🇪🇸</span> <?= lang('Header.espanol') ?>
-										</a>
-									</li>
-									<li>
-										<a class="dropdown-item d-flex align-items-center gap-2 <?= $headerLocale === 'en' ? 'active' : '' ?>" href="<?= base_url('idioma/en') ?>">
-											<span>🇬🇧</span> <?= lang('Header.english') ?>
-										</a>
-									</li>
-								</ul>
-							</li>
+				  <?php $headerIsSuperAdmin = in_array('SUPER_ADMIN', session()->get('roles') ?? [], true); ?>
+				  <div class="top-menu ms-auto">
+					<ul class="navbar-nav align-items-center gap-1">
+						<li class="nav-item mobile-search-icon d-flex d-lg-none" data-bs-toggle="modal" data-bs-target="#SearchModal">
+							<a class="nav-link" href="javascript:;"><i class='bx bx-search'></i>
+							</a>
+						</li>
+						<?php if (!$headerIsSuperAdmin): ?>
+						<li class="nav-item d-none d-sm-flex">
+							<a class="nav-link" href="<?= store_home_url() ?>" target="_blank" title="<?= lang('Header.ver_tienda') ?>">
+								<i class='bx bx-store'></i>
+							</a>
+						</li>
+						<?php endif; ?>
+						<?php $headerLocale = service('request')->getLocale(); ?>
+						<li class="nav-item dropdown d-none d-sm-flex">
+							<a class="nav-link dropdown-toggle dropdown-toggle-nocaret d-flex align-items-center gap-1" href="#" data-bs-toggle="dropdown" title="<?= lang('Header.idioma') ?>">
+								<i class='bx bx-globe'></i><span class="fw-semibold"><?= strtoupper($headerLocale) ?></span>
+							</a>
+							<ul class="dropdown-menu dropdown-menu-end">
+								<li>
+									<a class="dropdown-item d-flex align-items-center gap-2 <?= $headerLocale === 'es' ? 'active' : '' ?>" href="<?= base_url('idioma/es') ?>">
+										<span>🇪🇸</span> <?= lang('Header.espanol') ?>
+									</a>
+								</li>
+								<li>
+									<a class="dropdown-item d-flex align-items-center gap-2 <?= $headerLocale === 'en' ? 'active' : '' ?>" href="<?= base_url('idioma/en') ?>">
+										<span>🇬🇧</span> <?= lang('Header.english') ?>
+									</a>
+								</li>
+							</ul>
+						</li>
 							<li class="nav-item dark-mode d-none d-sm-flex">
 								<a class="nav-link dark-mode-icon" href="javascript:;" title="<?= lang('Header.modo_oscuro') ?>"><i class='bx bx-moon'></i>
 								</a>
@@ -174,8 +177,10 @@
 							</li>
 							<li><a class="dropdown-item d-flex align-items-center" href="<?= base_url('ganancias') ?>"><i class="bx bx-dollar-circle fs-5"></i><span><?= lang('Header.ganancias') ?></span></a>
 							</li>
+							<?php if (!$headerIsSuperAdmin): ?>
 							<li><a class="dropdown-item d-flex align-items-center" href="<?= base_url('mi-tienda') ?>"><i class="bx bx-store fs-5"></i><span><?= lang('Header.mi_tienda') ?></span></a>
 							</li>
+							<?php endif; ?>
 							<li>
 								<div class="dropdown-divider mb-0"></div>
 							</li>

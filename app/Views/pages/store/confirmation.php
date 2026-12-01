@@ -78,7 +78,8 @@
 
             <!-- NÚMEROS DE LA SUERTE ASIGNADOS -->
             <div class="p-3 bg-light rounded-3 border mb-4 text-center">
-                <div class="text-muted small text-uppercase fw-bold mb-2">Tus números asignados</div>
+                <div class="text-muted small text-uppercase fw-bold mb-1">Tus números asignados</div>
+                <div class="small mb-2">A nombre de <strong class="text-dark"><?= esc(trim(($participant['name'] ?? '') . ' ' . ($participant['last_name'] ?? ''))) ?></strong></div>
                 <div class="d-flex flex-wrap justify-content-center gap-2">
                     <?php foreach ($items as $it): ?>
                         <div class="p-2 border rounded bg-white shadow-sm">
@@ -137,7 +138,7 @@
                 <i class='bx bxl-whatsapp me-1'></i> Compartir en WhatsApp
             </a>
 
-            <a href="<?= base_url('tienda') ?>" class="btn btn-primary flex-grow-1 py-2 fw-semibold rounded-pill">
+            <a href="<?= store_home_url() ?>" class="btn btn-primary flex-grow-1 py-2 fw-semibold rounded-pill">
                 <i class='bx bx-store-alt me-1'></i> Ver Más Rifas
             </a>
         </div>

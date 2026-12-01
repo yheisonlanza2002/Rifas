@@ -40,7 +40,11 @@
 		<?php if (empty($winners)): ?>
 			<div class="text-center py-4 text-muted">
 				<i class="bx bx-info-circle fs-4 d-block mb-2"></i>
-				No hay ganadores registrados.
+				<?php if (!empty($draw['lottery_result'])): ?>
+					Nadie tuvo el número <strong class="text-dark"><?= esc($draw['lottery_result']) ?></strong>: sin ganadores en este sorteo.
+				<?php else: ?>
+					No hay ganadores registrados.
+				<?php endif; ?>
 			</div>
 		<?php else: ?>
 			<div class="table-responsive">

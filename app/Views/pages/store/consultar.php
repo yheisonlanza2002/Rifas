@@ -80,7 +80,7 @@
                             </div>
 
                             <div class="mb-3">
-                                <div class="text-muted small mb-1">Boletas y números asignados:</div>
+                                <div class="text-muted small mb-1">Boletas y números asignados a <strong class="text-dark"><?= esc(trim($s['buyer_name'] ?? '') ?: 'Comprador') ?></strong>:</div>
                                 <div class="d-flex flex-wrap gap-2">
                                     <?php if (!empty($s['tickets'])): ?>
                                         <?php foreach ($s['tickets'] as $tk): ?>

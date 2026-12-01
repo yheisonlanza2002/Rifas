@@ -49,6 +49,9 @@ $st = $statusLabels[$ticket['status']] ?? ['Desconocido', 'bg-secondary'];
 					<h6 class="mb-0">
 						<?= esc($ticket['subject']) ?>
 						<span class="badge <?= $st[1] ?> ms-2"><?= $st[0] ?></span>
+						<?php if (($ticket['scope'] ?? 'TENANT') === 'PLATFORM'): ?>
+							<span class="badge bg-warning text-dark ms-1">Plataforma</span>
+						<?php endif; ?>
 					</h6>
 					<small class="text-muted">
 						<?= esc($ticket['code']) ?> ·
@@ -95,13 +98,22 @@ $st = $statusLabels[$ticket['status']] ?? ['Desconocido', 'bg-secondary'];
 				<?php else: ?>
 					<div class="d-flex flex-column gap-3">
 						<?php foreach ($messages as $m): ?>
-							<?php $isAdmin = $m['sender_type'] === 'ADMIN'; ?>
+							<?php
+							$isAdmin  = $m['sender_type'] === 'ADMIN';
+							$isPlatform = ($ticket['scope'] ?? 'TENANT') === 'PLATFORM';
+							if ($isPlatform) {
+								// PLATFORM: ADMIN = plataforma, CUSTOMER = empresa solicitante
+								$label = $isAdmin ? 'Plataforma' : 'Empresa';
+							} else {
+								$label = $isAdmin ? 'Soporte (tú)' : 'Cliente';
+							}
+							?>
 							<div class="<?= $isAdmin ? 'text-end' : '' ?>">
 								<div class="d-inline-block text-start p-3 rounded-3 shadow-sm"
 									 style="max-width: 80%; background: <?= $isAdmin ? '#e8f0fe' : '#f8f9fa' ?>; border: 1px solid <?= $isAdmin ? '#c7dbff' : '#e9ecef' ?>;">
 									<div class="d-flex align-items-center gap-2 mb-1">
 										<span class="badge <?= $isAdmin ? 'bg-primary' : 'bg-dark' ?>">
-											<?= $isAdmin ? 'Soporte (tú)' : 'Cliente' ?>
+											<?= esc($label) ?>
 										</span>
 										<small class="text-muted"><?= date('d/m/Y H:i', strtotime($m['created_at'])) ?></small>
 									</div>

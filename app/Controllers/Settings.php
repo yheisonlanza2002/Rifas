@@ -7,7 +7,7 @@ class Settings extends BaseController
     /**
      * GET /configuracion — Datos legales y de contacto de la empresa
      */
-    public function index(): string
+    public function index()
     {
         $company = $this->getCompany();
 

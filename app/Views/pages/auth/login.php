@@ -84,6 +84,17 @@
 				$('#show_hide_password i').addClass("bx-show");
 			}
 		});
+
+		// Modo demo desde la landing (?demo=1&email=...): pre-rellena credenciales
+		var qs = new URLSearchParams(window.location.search);
+		if (qs.get('demo') === '1') {
+			var demoEmail = qs.get('email') || 'demo@rifas.com';
+			$('#inputEmailAddress').val(demoEmail);
+			$('#inputChoosePassword').val('demo123');
+			var note = $('<div class="alert alert-info py-2 px-3 mb-3" role="alert">' +
+				'<i class="bx bx-info-circle me-1"></i> Modo demo: credenciales pre-rellenadas, solo presiona "Iniciar sesión".</div>');
+			$('.form-body').prepend(note);
+		}
 	});
 </script>
 <?= $this->endSection() ?>

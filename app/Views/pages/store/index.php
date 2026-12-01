@@ -47,7 +47,59 @@
     </div>
 </section>
 
+<!-- DIRECTORIO DE TIENDAS (público sin contexto) -->
+<?php if (!empty($companies)): ?>
+<div class="container py-5" id="tiendas">
+    <div class="text-center mb-4">
+        <h3 class="fw-bold text-dark mb-2 d-flex align-items-center justify-content-center gap-2">
+            <i class='bx bx-store text-primary fs-2'></i> Elige tu Tienda
+        </h3>
+        <p class="text-muted mb-0">Cada tienda tiene sus propios sorteos y boletas. Selecciona la que quieras visitar.</p>
+    </div>
+    <div class="row g-4 justify-content-center">
+        <?php foreach ($companies as $c): ?>
+        <?php
+            $cSettings = is_array($c['settings'] ?? null) ? $c['settings'] : [];
+            $cLogo = !empty($cSettings['logo'])
+                ? base_url('uploads/company/' . basename($cSettings['logo']))
+                : base_url('assets/images/logo-icon.png');
+            $cColor = $cSettings['primary_color'] ?? '#2563eb';
+        ?>
+        <div class="col-12 col-md-6 col-lg-4">
+            <a href="<?= base_url('tienda?empresa=' . urlencode($c['slug'])) ?>"
+               class="card h-100 border-0 shadow-sm rounded-4 text-decoration-none overflow-hidden d-block"
+               style="transition: transform 0.25s ease, box-shadow 0.25s ease;"
+               onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 12px 30px rgba(0,0,0,0.12)';"
+               onmouseout="this.style.transform=''; this.style.boxShadow='0 .125rem .375rem rgba(0,0,0,.075)';">
+                <div class="card-body p-4 text-center">
+                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle overflow-hidden"
+                         style="width: 72px; height: 72px; background: <?= esc($cColor) ?>15; border: 3px solid <?= esc($cColor) ?>30;">
+                        <img src="<?= esc($cLogo) ?>" alt="<?= esc($c['name']) ?>" style="width: 44px; height: 44px; object-fit: cover; border-radius: 50%;">
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1"><?= esc($c['name']) ?></h5>
+                    <p class="text-muted small mb-3">
+                        <i class='bx bxs-trophy me-1'></i><?= (int) $c['active_raffles'] ?> sorteo(s) activo(s)
+                    </p>
+                    <span class="btn btn-sm rounded-pill px-4 fw-bold"
+                          style="background: linear-gradient(135deg, <?= esc($cColor) ?>, <?= esc($cColor) ?>cc); color: #fff; border: none;">
+                        <i class='bx bx-right-arrow-alt me-1'></i> Ver Tienda
+                    </span>
+                </div>
+            </a>
+        </div>
+        <?php endforeach; ?>
+        <?php if (empty($companies)): ?>
+        <div class="col-12 text-center text-muted py-4">
+            <i class='bx bx-store-alt d-block mb-2' style="font-size:3rem; opacity:0.4;"></i>
+            No hay tiendas disponibles con sorteos activos en este momento.
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- GRID DE RIFAS ACTIVAS -->
+<?php if (empty($companies)): ?>
 <div class="container py-5" id="rifas-activas">
     <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
         <div>
@@ -149,6 +201,11 @@
 
                         <!-- CUERPO DE LA TARJETA -->
                         <div class="card-body d-flex flex-column p-4 bg-white">
+                            <?php if (!empty($showAll) && !empty($companyNames[(int) ($raffle['company_id'] ?? 0)])): ?>
+                            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 mb-2 align-self-start px-2 py-1 rounded-pill font-11 fw-bold">
+                                <i class='bx bx-store me-1'></i><?= esc($companyNames[(int) $raffle['company_id']]) ?>
+                            </span>
+                            <?php endif; ?>
                             <h4 class="fw-bold text-dark mb-2 lh-sm"><?= esc($raffle['name']) ?></h4>
 
                             <!-- DETALLES DEL PREMIO PRINCIPAL -->
@@ -163,13 +220,30 @@
                                             <div class="fw-bold text-dark text-truncate" title="<?= esc($prize['name'] ?? $prize['title'] ?? '') ?>">
                                                 <?= esc($prize['name'] ?? $prize['title'] ?? '') ?>
                                             </div>
-                                            <?php if (!empty($prize['value'])): ?>
-                                                <div class="text-primary fw-extrabold small">
-                                                    Valorado en: $ <?= number_format((float) $prize['value'], 0, ',', '.') ?>
+                                            <?php
+                                            $valorHome  = (float) ($prize['current_value'] ?? $prize['value'] ?? 0);
+                                            $baseHome   = (float) ($prize['value'] ?? 0);
+                                            ?>
+                                            <?php if ($valorHome > 0): ?>
+                                                <div class="fw-extrabold small <?= $valorHome > $baseHome ? 'text-danger' : 'text-primary' ?>">
+                                                    <?php if ($valorHome > $baseHome): ?>
+                                                        Acumulado: $ <?= number_format($valorHome, 0, ',', '.') ?>
+                                                    <?php else: ?>
+                                                        Valorado en: $ <?= number_format($valorHome, 0, ',', '.') ?>
+                                                    <?php endif; ?>
                                                 </div>
                                             <?php endif; ?>
                                         </div>
                                     </div>
+                                    <?php $totalPremios = (int) ($raffle['prize_count'] ?? 1); ?>
+                                    <?php if ($totalPremios > 1): ?>
+                                        <div class="d-flex align-items-center gap-1 mt-2">
+                                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 font-11 fw-bold px-2 py-1 rounded-pill">
+                                                <i class='bx bx-gift me-1'></i>+ <?= $totalPremios - 1 ?> premio(s) más
+                                            </span>
+                                            <span class="text-muted font-11">en esta rifa</span>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
 
@@ -253,6 +327,7 @@
         </div>
     <?php endif; ?>
 </div>
+<?php endif; ?>
 
 <!-- SECCIÓN: ¿CÓMO FUNCIONA EN 3 SIMPLES PASOS? -->
 <section class="py-5 bg-white border-top border-bottom">

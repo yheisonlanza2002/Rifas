@@ -48,11 +48,13 @@
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
+                                    <?php if (!$r['is_system'] || $isSuperAdmin): ?>
                                     <a href="<?= base_url('roles/permisos/' . $r['id']) ?>" class="btn btn-sm btn-primary">
                                         <i class="bx bx-key"></i> Administrar permisos
                                     </a>
+                                    <?php endif; ?>
 
-                                    <?php if (!$r['is_system']): ?>
+                                    <?php if (!$r['is_system'] || $isSuperAdmin): ?>
                                         <a href="<?= base_url('roles/' . $r['id'] . '/eliminar') ?>"
                                            class="btn btn-sm btn-outline-danger"
                                            data-confirm="¿Eliminar el rol <?= esc($r['name']) ?>?"

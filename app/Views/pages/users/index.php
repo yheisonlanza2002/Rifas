@@ -88,6 +88,13 @@
 									<?= $user['last_login_at'] ? esc(date('d/m/Y H:i', strtotime($user['last_login_at']))) : 'Nunca' ?>
 								</td>
 								<td class="text-center">
+									<?php
+										// Aislamiento SUPER_ADMIN: sin acciones para no-SUPER_ADMIN
+										$isAdmin = in_array('SUPER_ADMIN', $rolesList, true) && !in_array('SUPER_ADMIN', session()->get('roles') ?? [], true);
+									?>
+									<?php if ($isAdmin): ?>
+										<span class="text-muted font-12">—</span>
+									<?php else: ?>
 									<div class="d-flex justify-content-center gap-2">
 										<a href="<?= base_url('usuarios/' . $user['id'] . '/editar') ?>" class="btn btn-sm btn-outline-primary" title="Editar">
 											<i class="bx bx-edit-alt"></i>
@@ -103,6 +110,7 @@
 											</a>
 										<?php endif; ?>
 									</div>
+									<?php endif; ?>
 								</td>
 							</tr>
 						<?php endforeach; ?>

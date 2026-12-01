@@ -16,6 +16,7 @@ class Support extends BaseController
         return view('pages/support/create', [
             'title'  => 'Soporte - Rifas',
             'errors' => session()->getFlashdata('errors'),
+            'storeCompany' => $this->resolveStoreCompany()['company'],
         ]);
     }
 
@@ -31,13 +32,8 @@ class Support extends BaseController
 
         $post = $this->request->getPost();
 
-        $company = $this->db->table('companies')
-            ->where('status', 'ACTIVE')
-            ->where('deleted_at', null)
-            ->orderBy('id', 'ASC')
-            ->get()
-            ->getRowArray();
-        $companyId = $company ? (int) $company['id'] : 1;
+        $ctx = $this->resolveStoreCompany();
+        $companyId = $ctx['company'] ? (int) $ctx['company']['id'] : 1;
 
         $code = $this->generateCode('SOP');
 
@@ -110,6 +106,7 @@ class Support extends BaseController
             'code'     => $code,
             'email'    => $email,
             'errors'   => session()->getFlashdata('errors'),
+            'storeCompany' => $this->resolveStoreCompany()['company'],
         ]);
     }
 
@@ -164,12 +161,12 @@ class Support extends BaseController
     }
 
     /**
-     * Listado admin de tickets.
+     * Listado admin de tickets de la empresa (TENANT + PLATFORM propios).
      * GET /soporte
      */
     public function index()
     {
-        $companyId = (int) session()->get('company_id');
+        $companyId = $this->companyId();
         $q         = trim((string) $this->request->getGet('q'));
         $status    = trim((string) $this->request->getGet('estado'));
 
@@ -217,18 +214,17 @@ class Support extends BaseController
     /**
      * Detalle admin de un ticket + conversación.
      * GET /soporte/(:segment)
+     *
+     * Acceso: SUPER_ADMIN ve todo; la empresa solo sus tickets (TENANT y PLATFORM propios).
      */
     public function show(string $code)
     {
-        $companyId = (int) session()->get('company_id');
-
         $ticket = $this->db->table('support_tickets')
-            ->where('company_id', $companyId)
             ->where('code', $code)
             ->get()
             ->getRowArray();
 
-        if (!$ticket) {
+        if (!$ticket || !$this->canAccessTicket($ticket)) {
             return redirect()->to(base_url('soporte'))
                 ->with('error', 'El ticket no existe.');
         }
@@ -254,16 +250,14 @@ class Support extends BaseController
      */
     public function respond()
     {
-        $companyId = (int) session()->get('company_id');
-        $ticketId  = (int) $this->request->getPost('ticket_id');
+        $ticketId = (int) $this->request->getPost('ticket_id');
 
         $ticket = $this->db->table('support_tickets')
-            ->where('company_id', $companyId)
             ->where('id', $ticketId)
             ->get()
             ->getRowArray();
 
-        if (!$ticket) {
+        if (!$ticket || !$this->canAccessTicket($ticket)) {
             return redirect()->to(base_url('soporte'))
                 ->with('error', 'El ticket no existe.');
         }
@@ -272,9 +266,16 @@ class Support extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
+        // PLATFORM: el SUPER_ADMIN es el lado soporte (ADMIN); la empresa es la solicitante (CUSTOMER).
+        // TENANT: el admin de empresa responde como soporte (ADMIN).
+        $senderType = 'ADMIN';
+        if (($ticket['scope'] ?? 'TENANT') === 'PLATFORM') {
+            $senderType = $this->isSuperAdmin() ? 'ADMIN' : 'CUSTOMER';
+        }
+
         $this->db->table('support_messages')->insert([
             'ticket_id'   => $ticketId,
-            'sender_type' => 'ADMIN',
+            'sender_type' => $senderType,
             'user_id'     => (int) session()->get('user_id'),
             'message'     => trim((string) $this->request->getPost('message')),
             'created_at'  => date('Y-m-d H:i:s'),
@@ -287,8 +288,25 @@ class Support extends BaseController
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
 
+        // Notificar al otro lado de la conversación
+        if (($ticket['scope'] ?? 'TENANT') === 'PLATFORM') {
+            if ($this->isSuperAdmin()) {
+                $this->notifyAdmins((int) $ticket['company_id'], [
+                    'title'   => '💬 Respuesta de la plataforma: ' . $ticket['code'],
+                    'message' => 'El equipo de soporte respondió en "' . $ticket['subject'] . '".',
+                    'url'     => base_url('soporte/' . $ticket['code']),
+                ]);
+            } else {
+                $this->notifySuperAdmins([
+                    'title'   => '💬 Respuesta en ticket plataforma: ' . $ticket['code'],
+                    'message' => $ticket['name'] . ' respondió en "' . $ticket['subject'] . '".',
+                    'url'     => base_url('super-admin/soporte'),
+                ]);
+            }
+        }
+
         return redirect()->to(base_url('soporte/' . $ticket['code']))
-            ->with('success', 'Respuesta enviada al cliente.');
+            ->with('success', 'Respuesta enviada.');
     }
 
     /**
@@ -297,21 +315,19 @@ class Support extends BaseController
      */
     public function setStatus()
     {
-        $companyId = (int) session()->get('company_id');
-        $ticketId  = (int) $this->request->getPost('ticket_id');
-        $status    = trim((string) $this->request->getPost('status'));
+        $ticketId = (int) $this->request->getPost('ticket_id');
+        $status   = trim((string) $this->request->getPost('status'));
 
         if (!in_array($status, ['OPEN', 'ANSWERED', 'CLOSED'], true)) {
             return redirect()->back()->with('error', 'Estado no válido.');
         }
 
         $ticket = $this->db->table('support_tickets')
-            ->where('company_id', $companyId)
             ->where('id', $ticketId)
             ->get()
             ->getRowArray();
 
-        if (!$ticket) {
+        if (!$ticket || !$this->canAccessTicket($ticket)) {
             return redirect()->to(base_url('soporte'))
                 ->with('error', 'El ticket no existe.');
         }
@@ -331,6 +347,128 @@ class Support extends BaseController
 
         return redirect()->to(base_url('soporte/' . $ticket['code']))
             ->with('success', 'Estado actualizado a ' . ($labels[$status] ?? $status) . '.');
+    }
+
+    // =========================================================
+    // SOPORTE A LA PLATAFORMA (empresa → nosotros)
+    // =========================================================
+
+    /**
+     * Formulario para que la empresa abra un ticket con la plataforma.
+     * GET /soporte/plataforma
+     */
+    public function platformCreate()
+    {
+        // El SUPER_ADMIN no contacta consigo mismo
+        if ($this->isSuperAdmin()) {
+            return redirect()->to(base_url('super-admin/soporte'));
+        }
+
+        return view('pages/support/platform', [
+            'title'  => 'Soporte Plataforma - Rifas',
+            'errors' => session()->getFlashdata('errors'),
+        ]);
+    }
+
+    /**
+     * Crea el ticket de soporte a la plataforma (scope PLATFORM).
+     * POST /soporte/plataforma
+     */
+    public function platformStore()
+    {
+        if ($this->isSuperAdmin()) {
+            return redirect()->to(base_url('super-admin/soporte'));
+        }
+
+        if (!$this->validateData($this->request->getPost(), 'supportCreate')) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $post      = $this->request->getPost();
+        $companyId = $this->companyId();
+        $code      = $this->generateCode('PLT');
+
+        $this->db->table('support_tickets')->insert([
+            'uuid'        => $this->generateUuid(),
+            'company_id'  => $companyId,
+            'scope'       => 'PLATFORM',
+            'code'        => $code,
+            'name'        => trim((string) $post['name']),
+            'email'       => trim((string) $post['email']),
+            'phone'       => trim((string) ($post['phone'] ?? '')),
+            'subject'     => trim((string) $post['subject']),
+            'status'      => 'OPEN',
+            'created_at'  => date('Y-m-d H:i:s'),
+            'updated_at'  => date('Y-m-d H:i:s'),
+        ]);
+
+        $ticketId = $this->db->insertID();
+
+        $this->db->table('support_messages')->insert([
+            'ticket_id'   => $ticketId,
+            'sender_type' => 'CUSTOMER',
+            'user_id'     => (int) session()->get('user_id'),
+            'message'     => trim((string) $post['message']),
+            'created_at'  => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->notifySuperAdmins([
+            'title'   => '🎫 Ticket plataforma: ' . $code,
+            'message' => trim($post['name']) . ' ("' . trim($post['subject']) . '") necesita soporte. Clic para responder.',
+            'url'     => base_url('super-admin/soporte'),
+        ]);
+
+        return redirect()->to(base_url('soporte/' . $code))
+            ->with('success', 'Ticket creado. Tu código es: ' . $code . '. Te responderemos por correo.');
+    }
+
+    /**
+     * true si el ticket es visible/gestionable por el usuario actual.
+     * SUPER_ADMIN: todo. Empresa: solo sus tickets (cualquier scope).
+     */
+    private function canAccessTicket(array $ticket): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return (int) $ticket['company_id'] === $this->companyId();
+    }
+
+    /**
+     * Notifica por notificación interna a todos los SUPER_ADMIN activos.
+     */
+    private function notifySuperAdmins(array $data): void
+    {
+        try {
+            $admins = $this->db->table('users')
+                ->join('user_roles', 'user_roles.user_id = users.id')
+                ->join('roles', 'roles.id = user_roles.role_id')
+                ->where('roles.name', 'SUPER_ADMIN')
+                ->where('users.status', 'ACTIVE')
+                ->where('users.deleted_at', null)
+                ->get()
+                ->getResultArray();
+
+            $seen = [];
+            foreach ($admins as $admin) {
+                if (isset($seen[$admin['id']])) {
+                    continue;
+                }
+                $seen[$admin['id']] = true;
+
+                $this->db->table('notifications')->insert([
+                    'uuid'            => $this->generateUuid(),
+                    'notifiable_type' => 'App\Models\UserModel',
+                    'notifiable_id'   => (int) $admin['id'],
+                    'type'            => 'App\Notifications\SupportTicket',
+                    'data'            => json_encode($data),
+                    'created_at'      => date('Y-m-d H:i:s'),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Soporte plataforma: no se pudo notificar - ' . $e->getMessage());
+        }
     }
 
     /**

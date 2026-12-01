@@ -18,6 +18,7 @@ $valorVal = old('value') ?? (!empty($prize['value']) ? number_format((float) $pr
 $imagenActual = !empty($prize['prize_image']) ? base_url('uploads/prizes/' . $prize['prize_image']) : '';
 $raffleSel = old('raffle_id') ?? ($prize['raffle_id'] ?? '');
 $lotterySel = old('lottery_id') ?? ($prize['lottery_id'] ?? '');
+$additionalPrizes ??= [];
 ?>
 
 <link rel="stylesheet" href="<?= base_url('assets/css/prizes/prizes.css') ?>">
@@ -89,6 +90,16 @@ $lotterySel = old('lottery_id') ?? ($prize['lottery_id'] ?? '');
 							</select>
 						</div>
 						<?= view('partials/field_error', ['errors' => $errors, 'field' => 'recurrence_days']) ?>
+					</div>
+
+					<div class="col-md-6 campo-money">
+						<label for="accumulation_mode" class="form-label">Si no sale el ganador <span class="text-danger">*</span></label>
+						<select class="form-select" id="accumulation_mode" name="accumulation_mode">
+							<?php $accMode = old('accumulation_mode') ?? ($prize['accumulation_mode'] ?? 'NONE'); ?>
+							<option value="NONE" <?= $accMode === 'NONE' ? 'selected' : '' ?>>Fijo: se repite el mismo valor</option>
+							<option value="ACCUMULATIVE" <?= $accMode === 'ACCUMULATIVE' ? 'selected' : '' ?>>Acumulativo: suma el valor al siguiente sorteo</option>
+						</select>
+						<div class="form-text">Acumulativo: si nadie gana, el valor crece cada ciclo (ej: 500.000 → 1.000.000). Fijo: siempre se juega el mismo monto.</div>
 					</div>
 
 					<div class="col-12">
@@ -230,6 +241,26 @@ $lotterySel = old('lottery_id') ?? ($prize['lottery_id'] ?? '');
 				</button>
 			</div>
 			<div class="card-body p-3 p-md-4">
+				<?php if (!empty($additionalPrizes)): ?>
+					<div class="mb-3">
+						<div class="small fw-bold text-uppercase text-muted mb-2">Premios adicionales de esta rifa</div>
+						<div class="d-flex flex-wrap gap-2">
+							<?php foreach ($additionalPrizes as $ap): ?>
+								<span class="badge bg-light border p-2 d-inline-flex align-items-center gap-1">
+									#<?= (int) $ap['position'] ?> · <?= esc($ap['name']) ?>
+									<?php if ((float) ($ap['value'] ?? 0) > 0): ?>
+										· $ <?= number_format((float) $ap['value'], 0, ',', '.') ?>
+										<?= ($ap['accumulation_mode'] ?? 'NONE') === 'ACCUMULATIVE' ? '<span class="text-danger">(acumulativo)</span>' : '' ?>
+									<?php endif; ?>
+									<a href="<?= base_url('premios/' . (int) $ap['id'] . '/editar') ?>" class="ms-1 text-primary" title="Editar este premio">
+										<i class="bx bx-edit-alt"></i>
+									</a>
+								</span>
+							<?php endforeach; ?>
+						</div>
+						<div class="form-text">Cada premio tiene su propio formulario: usa el ícono para editar valor, fechas o modo de juego.</div>
+					</div>
+				<?php endif; ?>
 				<div id="contenedor-premios"></div>
 				<div class="text-muted small" id="sin-adicionales">
 					<i class="bx bx-info-circle me-1"></i> Opcional: agrega premios de posición 2 en adelante para la misma rifa.
@@ -264,12 +295,27 @@ $lotterySel = old('lottery_id') ?? ($prize['lottery_id'] ?? '');
 								</select>
 							</div>
 							<div class="col-md-4 prize-money-fields" style="display:none;">
+								<label class="form-label">Valor por sorteo <span class="text-danger">*</span></label>
+								<div class="input-group">
+									<span class="input-group-text bg-light text-success fw-bold">$</span>
+									<input type="text" inputmode="decimal" class="form-control"
+										   name="additional_prizes[INDEX][value]" placeholder="Ej: 500.000" min="0">
+								</div>
+							</div>
+							<div class="col-md-4 prize-money-fields" style="display:none;">
 								<label class="form-label">Recurrencia</label>
 								<select class="form-select" name="additional_prizes[INDEX][recurrence_days]">
 									<option value="">Seleccionar...</option>
 									<option value="7">Semanal (7 días)</option>
 									<option value="15">Quincenal (15 días)</option>
 									<option value="30">Mensual (30 días)</option>
+								</select>
+							</div>
+							<div class="col-md-4 prize-money-fields" style="display:none;">
+								<label class="form-label">Si no sale el ganador</label>
+								<select class="form-select" name="additional_prizes[INDEX][accumulation_mode]">
+									<option value="NONE">Fijo: se repite el mismo valor</option>
+									<option value="ACCUMULATIVE">Acumulativo: suma cada ciclo</option>
 								</select>
 							</div>
 							<div class="col-md-4">

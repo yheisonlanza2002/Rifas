@@ -315,7 +315,9 @@
                     <a href="<?= base_url('ventas/crear') ?>" class="btn btn-sm btn-success"><i class='bx bx-cart-alt me-1'></i>Nueva Venta</a>
                     <a href="<?= base_url('participantes/crear') ?>" class="btn btn-sm btn-info text-white"><i class='bx bx-user-plus me-1'></i>Nuevo Participante</a>
                     <a href="<?= base_url('sorteos/crear') ?>" class="btn btn-sm btn-warning text-dark"><i class='bx bx-dice-5 me-1'></i>Crear Sorteo</a>
+                    <?php if (in_array('SUPER_ADMIN', session()->get('roles') ?? [], true)): ?>
                     <a href="<?= base_url('pasarelas') ?>" class="btn btn-sm btn-outline-secondary"><i class='bx bx-wallet-alt me-1'></i>Pasarelas</a>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

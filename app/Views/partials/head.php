@@ -2,6 +2,9 @@
 	<!-- Required meta tags -->
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<?php if (session()->get('is_logged_in')): ?>
+	<meta name="session-epoch" content="<?= esc((string) (session()->get('auth_epoch') ?? '')) ?>">
+	<?php endif; ?>
 	<script>
 		// Restaurar tema (modo noche/semi-dark/minimal) antes del primer paint
 		(function () {

@@ -13,7 +13,7 @@ class SaleModel extends Model
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
     protected $allowedFields    = [
-        'uuid', 'company_id', 'participant_id', 'sale_code',
+        'uuid', 'company_id', 'participant_id', 'seller_id', 'sale_code',
         'status', 'quantity', 'subtotal', 'discount',
         'tax_amount', 'commission_amount', 'total', 'paid_amount',
         'pending_amount', 'currency', 'notes',
@@ -89,5 +89,8 @@ class SaleModel extends Model
         }
 
         $this->update($saleId, $update);
+
+        // Comisiones: se generan/anulan según el estado final de la venta.
+        (new CommissionModel())->syncForSale($saleId);
     }
 }

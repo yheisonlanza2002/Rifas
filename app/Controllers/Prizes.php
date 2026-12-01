@@ -89,31 +89,39 @@ class Prizes extends BaseController
                 ->with('error', 'Revisa los errores del formulario.');
         }
 
+        $errorAdicionales = $this->validarPremiosAdicionales($post['additional_prizes'] ?? []);
+        if ($errorAdicionales !== null) {
+            return redirect()->back()->withInput()->with('error', $errorAdicionales);
+        }
+
         $prizeImage = $this->procesarImagenPremio();
+        $valor      = !empty($post['value']) ? $post['value'] : null;
 
         $prizeId = $this->prizeModel->insert([
-            'uuid'            => $this->generateUuid(),
-            'raffle_id'       => $post['raffle_id'],
-            'lottery_id'      => $post['lottery_id'],
-            'name'            => $post['name'],
-            'description'     => $post['description'] ?? null,
-            'position'        => $post['position'],
-            'quantity'        => $post['quantity'],
-            'value'           => !empty($post['value']) ? $post['value'] : null,
-            'currency'        => $post['currency'],
-            'image'           => $post['image'] ?? null,
-            'odds'            => null,
-            'status'          => $post['status'],
-            'prize_type'      => $post['prize_type'],
-            'recurrence_days' => $post['prize_type'] === 'MONEY' && !empty($post['recurrence_days']) ? $post['recurrence_days'] : null,
-            'draw_date'       => $post['draw_date'],
-            'prize_image'     => $prizeImage,
+            'uuid'             => $this->generateUuid(),
+            'raffle_id'        => $post['raffle_id'],
+            'lottery_id'       => $post['lottery_id'],
+            'name'             => $post['name'],
+            'description'      => $post['description'] ?? null,
+            'position'         => $post['position'],
+            'quantity'         => $post['quantity'],
+            'value'            => $valor,
+            'current_value'    => $valor,
+            'currency'         => $post['currency'],
+            'image'            => $post['image'] ?? null,
+            'odds'             => null,
+            'status'           => $post['status'],
+            'prize_type'       => $post['prize_type'],
+            'recurrence_days'  => $post['prize_type'] === 'MONEY' && !empty($post['recurrence_days']) ? $post['recurrence_days'] : null,
+            'accumulation_mode' => $this->modoAcumulacion($post),
+            'pending_decision' => 0,
+            'draw_date'        => $post['draw_date'],
+            'prize_image'      => $prizeImage,
         ]);
 
         $this->crearSorteoPremio((int) $prizeId, (int) $post['raffle_id'], $post['name'], $post['draw_date']);
         $this->guardarPremiosAdicionales(
             (int) $post['raffle_id'],
-            (int) $post['position'],
             $post['additional_prizes'] ?? [],
             $this->request->getFiles()['additional_prizes'] ?? []
         );
@@ -131,14 +139,23 @@ class Prizes extends BaseController
 
         $companyId = (int) session()->get('company_id');
 
+        $additionalPrizes = $this->prizeModel
+            ->forCompany($companyId)
+            ->where('prizes.raffle_id', $prize['raffle_id'])
+            ->where('prizes.position >', $prize['position'])
+            ->where('prizes.deleted_at', null)
+            ->orderBy('prizes.position', 'ASC')
+            ->findAll();
+
         return view('pages/prizes/edit', [
-            'title'      => 'Editar Premio - Rifas',
-            'prize'      => $prize,
-            'raffles'    => $this->getRaffles(),
-            'lotteries'  => $this->lotteryModel->forCompany($companyId)->findAll(),
-            'statuses'   => self::STATUSES,
-            'currencies' => self::CURRENCIES,
-            'prizeTypes' => self::PRIZE_TYPES,
+            'title'            => 'Editar Premio - Rifas',
+            'prize'            => $prize,
+            'additionalPrizes' => $additionalPrizes,
+            'raffles'          => $this->getRaffles(),
+            'lotteries'        => $this->lotteryModel->forCompany($companyId)->findAll(),
+            'statuses'         => self::STATUSES,
+            'currencies'       => self::CURRENCIES,
+            'prizeTypes'       => self::PRIZE_TYPES,
         ]);
     }
 
@@ -169,23 +186,38 @@ class Prizes extends BaseController
                 ->with('error', 'Revisa los errores del formulario.');
         }
 
+        $errorAdicionales = $this->validarPremiosAdicionales($post['additional_prizes'] ?? []);
+        if ($errorAdicionales !== null) {
+            return redirect()->back()->withInput()->with('error', $errorAdicionales);
+        }
+
         $prizeImage = $this->procesarImagenPremio();
+        $valor      = !empty($post['value']) ? $post['value'] : null;
 
         $updateData = [
-            'raffle_id'       => $post['raffle_id'],
-            'lottery_id'      => $post['lottery_id'],
-            'name'            => $post['name'],
-            'description'     => $post['description'] ?? null,
-            'position'        => $post['position'],
-            'quantity'        => $post['quantity'],
-            'value'           => !empty($post['value']) ? $post['value'] : null,
-            'currency'        => $post['currency'],
-            'image'           => $post['image'] ?? null,
-            'status'          => $post['status'],
-            'prize_type'      => $post['prize_type'],
-            'recurrence_days' => $post['prize_type'] === 'MONEY' && !empty($post['recurrence_days']) ? $post['recurrence_days'] : null,
-            'draw_date'       => $post['draw_date'],
+            'raffle_id'        => $post['raffle_id'],
+            'lottery_id'       => $post['lottery_id'],
+            'name'             => $post['name'],
+            'description'      => $post['description'] ?? null,
+            'position'         => $post['position'],
+            'quantity'         => $post['quantity'],
+            'value'            => $valor,
+            'currency'         => $post['currency'],
+            'image'            => $post['image'] ?? null,
+            'status'           => $post['status'],
+            'prize_type'       => $post['prize_type'],
+            'recurrence_days'  => $post['prize_type'] === 'MONEY' && !empty($post['recurrence_days']) ? $post['recurrence_days'] : null,
+            'accumulation_mode' => $this->modoAcumulacion($post),
+            'draw_date'        => $post['draw_date'],
         ];
+
+        // Si pasa a fijo o el valor base cambia, el monto en juego se realinea
+        // (salvo que haya un acumulado ganado esperando decisión).
+        if ($post['prize_type'] !== 'MONEY' || ($post['accumulation_mode'] ?? '') !== 'ACCUMULATIVE') {
+            $updateData['current_value'] = $valor;
+        } elseif ((int) ($prize['pending_decision'] ?? 0) !== 1 && (float) ($prize['current_value'] ?? -1) < (float) ($valor ?? 0)) {
+            $updateData['current_value'] = $valor;
+        }
 
         if ($prizeImage) {
             $updateData['prize_image'] = $prizeImage;
@@ -193,6 +225,11 @@ class Prizes extends BaseController
 
         $this->prizeModel->update($id, $updateData);
         $this->sincronizarSorteoPremio($id, $post['name'], $post['draw_date']);
+        $this->guardarPremiosAdicionales(
+            (int) $post['raffle_id'],
+            $post['additional_prizes'] ?? [],
+            $this->request->getFiles()['additional_prizes'] ?? []
+        );
 
         return redirect()->to(base_url('premios'))
             ->with('success', 'Premio actualizado correctamente.');
@@ -246,14 +283,29 @@ class Prizes extends BaseController
         }
     }
 
-    private function guardarPremiosAdicionales(int $raffleId, int $positionBase, array $prizes, array $files = []): void
+    /**
+     * Guarda los premios adicionales agregados al crear/editar.
+     * La posición se calcula desde el máximo existente de la rifa para
+     * no chocar con la clave única (raffle_id, position).
+     */
+    private function guardarPremiosAdicionales(int $raffleId, array $prizes, array $files = []): void
     {
         if (empty($prizes)) return;
 
-        $position = $positionBase + 1;
+        $maxPos = $this->db->table('prizes')
+            ->select('MAX(position) AS maxp', false)
+            ->where('raffle_id', $raffleId)
+            ->where('deleted_at', null)
+            ->get()
+            ->getRowArray();
+        $position = ((int) ($maxPos['maxp'] ?? 0)) + 1;
 
         foreach ($prizes as $indice => $p) {
             if (empty($p['name'])) continue;
+
+            $esMoney   = ($p['type'] ?? 'PRIZE') === 'MONEY';
+            $valorRaw  = str_replace('.', '', $p['value'] ?? '');
+            $valor     = $esMoney && $valorRaw !== '' ? $valorRaw : null;
 
             $imagePath = null;
             $archivo = $files[$indice]['image'] ?? null;
@@ -268,28 +320,159 @@ class Prizes extends BaseController
             }
 
             $prizeAdicionalId = $this->prizeModel->insert([
-                'uuid'            => $this->generateUuid(),
-                'raffle_id'       => $raffleId,
-                'lottery_id'      => $p['lottery_id'] ?? null,
-                'name'            => $p['name'],
-                'description'     => null,
-                'position'        => $position++,
-                'quantity'        => 1,
-                'value'           => 0,
-                'currency'        => 'COP',
-                'image'           => null,
-                'odds'            => null,
-                'status'          => 'ACTIVE',
-                'prize_type'      => $p['type'] ?? 'PRIZE',
-                'recurrence_days' => ($p['type'] ?? 'PRIZE') === 'MONEY' && !empty($p['recurrence_days']) ? $p['recurrence_days'] : null,
-                'draw_date'       => !empty($p['draw_date']) ? $p['draw_date'] : null,
-                'prize_image'     => $imagePath,
+                'uuid'             => $this->generateUuid(),
+                'raffle_id'        => $raffleId,
+                'lottery_id'       => $p['lottery_id'] ?? null,
+                'name'             => $p['name'],
+                'description'      => null,
+                'position'         => $position++,
+                'quantity'         => 1,
+                'value'            => $valor,
+                'current_value'    => $valor,
+                'currency'         => 'COP',
+                'image'            => null,
+                'odds'             => null,
+                'status'           => 'ACTIVE',
+                'prize_type'       => $p['type'] ?? 'PRIZE',
+                'recurrence_days'  => $esMoney && !empty($p['recurrence_days']) ? $p['recurrence_days'] : null,
+                'accumulation_mode' => $esMoney && ($p['accumulation_mode'] ?? '') === 'ACCUMULATIVE' ? 'ACCUMULATIVE' : 'NONE',
+                'pending_decision' => 0,
+                'draw_date'        => !empty($p['draw_date']) ? $p['draw_date'] : null,
+                'prize_image'      => $imagePath,
             ]);
 
             if (!empty($p['draw_date'])) {
                 $this->crearSorteoPremio((int) $prizeAdicionalId, $raffleId, $p['name'], $p['draw_date']);
             }
         }
+    }
+
+    /**
+     * Valida los premios en dinero adicionales (valor y recurrencia).
+     * Devuelve el mensaje de error o null si todo está bien.
+     */
+    private function validarPremiosAdicionales(array $prizes): ?string
+    {
+        foreach ($prizes as $p) {
+            if (empty($p['name'])) continue;
+            if (($p['type'] ?? 'PRIZE') !== 'MONEY') continue;
+
+            $valor = str_replace('.', '', $p['value'] ?? '');
+            if ($valor === '' || (float) $valor <= 0) {
+                return 'El premio adicional "' . $p['name'] . '" es en dinero: ingresa un valor mayor a 0.';
+            }
+            if (empty($p['recurrence_days'])) {
+                return 'El premio adicional "' . $p['name'] . '" es en dinero: selecciona la recurrencia.';
+            }
+        }
+
+        return null;
+    }
+
+    private function modoAcumulacion(array $post): string
+    {
+        if (($post['prize_type'] ?? '') === 'MONEY' && ($post['accumulation_mode'] ?? '') === 'ACCUMULATIVE') {
+            return 'ACCUMULATIVE';
+        }
+
+        return 'NONE';
+    }
+
+    /**
+     * Continúa el ciclo de un premio acumulado ganado: reinicia el monto
+     * al valor base y programa el próximo sorteo.
+     */
+    public function continuarCiclo(int $id)
+    {
+        $prize = $this->findPrizeOrFail($id);
+        if (!is_array($prize)) {
+            return $prize;
+        }
+
+        if ((int) ($prize['pending_decision'] ?? 0) !== 1) {
+            return redirect()->to(base_url('premios'))
+                ->with('error', 'Este premio no tiene una decisión pendiente.');
+        }
+
+        $this->prizeModel->update($id, [
+            'current_value'    => !empty($prize['value']) ? $prize['value'] : null,
+            'pending_decision' => 0,
+        ]);
+
+        $yaProgramado = $this->drawModel
+            ->where('prize_id', $id)
+            ->where('status', 'SCHEDULED')
+            ->countAllResults();
+
+        $mensaje = 'Ciclo reiniciado: el premio vuelve a $ '
+            . number_format((float) ($prize['value'] ?? 0), 0, ',', '.')
+            . ' y sigue jugándose.';
+
+        if ($yaProgramado === 0) {
+            $dias    = (int) ($prize['recurrence_days'] ?? 0) ?: 7;
+            $ultima  = $this->drawModel
+                ->where('prize_id', $id)
+                ->where('status', 'COMPLETED')
+                ->orderBy('scheduled_at', 'DESC')
+                ->first();
+            $referencia = !empty($ultima['scheduled_at']) ? $ultima['scheduled_at'] : date('Y-m-d 20:00:00');
+            $siguiente  = date('Y-m-d H:i:s', strtotime($referencia . ' +' . $dias . ' days'));
+
+            if (strtotime($siguiente) < strtotime(date('Y-m-d 20:00:00'))) {
+                $siguiente = date('Y-m-d H:i:s', strtotime(date('Y-m-d 20:00:00') . ' +' . $dias . ' days'));
+            }
+
+            $raffle = $this->raffleModel
+                ->forCompany((int) session()->get('company_id'))
+                ->find($prize['raffle_id']);
+
+            if ($raffle && empty($raffle['end_at']) || ($raffle && strtotime($siguiente) <= strtotime($raffle['end_at']))) {
+                $this->drawModel->insert([
+                    'uuid'         => $this->generateUuid(),
+                    'company_id'   => (int) session()->get('company_id'),
+                    'raffle_id'    => (int) $prize['raffle_id'],
+                    'prize_id'     => $id,
+                    'name'         => 'Sorteo - ' . $prize['name'],
+                    'scheduled_at' => $siguiente,
+                    'status'       => 'SCHEDULED',
+                    'method'       => 'MANUAL',
+                    'created_by'   => session()->get('user_id'),
+                ]);
+                $mensaje .= ' Próximo sorteo: ' . date('d/m/Y', strtotime($siguiente)) . '.';
+            }
+        }
+
+        return redirect()->to(base_url('premios'))->with('success', $mensaje);
+    }
+
+    /**
+     * Detiene el ciclo de un premio acumulado ganado: lo deja inactivo
+     * y cancela los sorteos programados.
+     */
+    public function pararPremio(int $id)
+    {
+        $prize = $this->findPrizeOrFail($id);
+        if (!is_array($prize)) {
+            return $prize;
+        }
+
+        if ((int) ($prize['pending_decision'] ?? 0) !== 1) {
+            return redirect()->to(base_url('premios'))
+                ->with('error', 'Este premio no tiene una decisión pendiente.');
+        }
+
+        $this->prizeModel->update($id, [
+            'status'           => 'INACTIVE',
+            'pending_decision' => 0,
+        ]);
+
+        $this->db->table('draws')
+            ->where('prize_id', $id)
+            ->where('status', 'SCHEDULED')
+            ->update(['status' => 'CANCELLED']);
+
+        return redirect()->to(base_url('premios'))
+            ->with('success', 'Premio "' . $prize['name'] . '" detenido: no se programarán más sorteos.');
     }
 
     private function procesarImagenPremio(): ?string

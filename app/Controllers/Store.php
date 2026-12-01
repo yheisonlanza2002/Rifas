@@ -9,9 +9,8 @@ use App\Models\PrizeModel;
 use App\Models\RaffleModel;
 use App\Models\SaleModel;
 use App\Models\TicketModel;
-use CodeIgniter\Controller;
 
-class Store extends Controller
+class Store extends BaseController
 {
     protected $db;
     protected RaffleModel $raffleModel;
@@ -34,15 +33,61 @@ class Store extends Controller
 
     /**
      * Catálogo público de rifas activas.
-     * GET /tienda
+     * GET /tienda  |  GET /tienda/(:segment)
      */
-    public function index()
+    public function index(?string $slugFromRoute = null)
     {
-        $raffles = $this->raffleModel
+        $ctx = $this->resolveStoreCompany($slugFromRoute);
+
+        if ($ctx['directory']) {
+            // Público sin contexto: mostrar directorio de tiendas con rifas activas
+            $companies = $this->db->table('companies c')
+                ->select('c.id, c.name, c.slug, c.settings')
+                ->join('raffles r', 'r.company_id = c.id AND r.status = \'ACTIVE\' AND r.deleted_at IS NULL', 'left')
+                ->where('c.status', 'ACTIVE')
+                ->where('c.deleted_at', null)
+                ->groupBy('c.id, c.name, c.slug, c.settings')
+                ->orderBy('c.name', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            foreach ($companies as &$c) {
+                $decoded            = json_decode($c['settings'] ?? '{}', true);
+                $c['settings']      = is_array($decoded) ? $decoded : [];
+                $c['active_raffles'] = (int) $this->db->table('raffles')
+                    ->where('company_id', $c['id'])
+                    ->where('status', 'ACTIVE')
+                    ->where('deleted_at', null)
+                    ->countAllResults();
+            }
+            unset($c);
+
+            return view('pages/store/index', [
+                'title'      => 'Tiendas Disponibles - Elige tu sorteo',
+                'raffles'    => [],
+                'companies'  => $companies,
+                'storeCompany' => null,
+            ]);
+        }
+
+        $builder = $this->raffleModel
             ->where('status', 'ACTIVE')
-            ->where('deleted_at', null)
-            ->orderBy('id', 'DESC')
-            ->findAll();
+            ->where('deleted_at', null);
+
+        if (!$ctx['show_all'] && $ctx['company']) {
+            $builder->where('company_id', (int) $ctx['company']['id']);
+        }
+
+        $raffles = $builder->orderBy('id', 'DESC')->findAll();
+
+        // Cargar nombres de empresa (necesario cuando super admin ve todas)
+        $companyNames = [];
+        if ($ctx['show_all'] && !empty($raffles)) {
+            $ids = array_values(array_unique(array_map(static fn ($r) => (int) $r['company_id'], $raffles)));
+            foreach ($this->db->table('companies')->whereIn('id', $ids)->get()->getResultArray() as $c) {
+                $companyNames[(int) $c['id']] = $c['name'];
+            }
+        }
 
         foreach ($raffles as &$raffle) {
             // Premio principal
@@ -55,6 +100,11 @@ class Store extends Controller
                 ->getRowArray();
 
             $raffle['main_prize'] = $prize;
+
+            $raffle['prize_count'] = (int) $this->db->table('prizes')
+                ->where('raffle_id', $raffle['id'])
+                ->where('status', 'ACTIVE')
+                ->countAllResults();
 
             // Lotería vinculada
             if (!empty($raffle['lottery_id'])) {
@@ -97,8 +147,11 @@ class Store extends Controller
         unset($raffle);
 
         return view('pages/store/index', [
-            'title'   => 'Rifas Disponibles - Compra tus números en línea',
-            'raffles' => $raffles,
+            'title'        => 'Rifas Disponibles - Compra tus números en línea',
+            'raffles'      => $raffles,
+            'storeCompany' => $ctx['company'],
+            'showAll'      => $ctx['show_all'],
+            'companyNames' => $companyNames,
         ]);
     }
 
@@ -133,6 +186,30 @@ class Store extends Controller
             ->where('status', 'ACTIVE')
             ->orderBy('position', 'ASC')
             ->findAll();
+
+        // Próximo sorteo programado por premio + monto en juego real
+        $prizeIds = array_map('intval', array_column($prizes, 'id'));
+        $nextMap  = [];
+        if ($prizeIds !== []) {
+            $nextRows = $this->db->table('draws')
+                ->select('prize_id, MIN(scheduled_at) AS next_at', false)
+                ->whereIn('prize_id', $prizeIds)
+                ->where('status', 'SCHEDULED')
+                ->where('scheduled_at >=', date('Y-m-d H:i:s'))
+                ->groupBy('prize_id')
+                ->get()
+                ->getResultArray();
+            foreach ($nextRows as $row) {
+                $nextMap[(int) $row['prize_id']] = $row['next_at'];
+            }
+        }
+        foreach ($prizes as &$pz) {
+            $pz['next_draw_at'] = $nextMap[(int) $pz['id']] ?? null;
+            if (($pz['current_value'] ?? null) === null) {
+                $pz['current_value'] = $pz['value'];
+            }
+        }
+        unset($pz);
 
         // Estadísticas de boletas detalladas
         $stats = $this->db->table('tickets')
@@ -202,6 +279,14 @@ class Store extends Controller
             ->orderBy('sort_order', 'ASC')
             ->findAll();
 
+        // Empresa de la rifa (branding del layout)
+        $storeCompany = $this->db->table('companies')
+            ->where('id', (int) $raffle['company_id'])
+            ->where('status', 'ACTIVE')
+            ->where('deleted_at', null)
+            ->get()
+            ->getRowArray();
+
         // Promociones activas para la rifa
         $promotions = $this->db->table('promotions')
             ->where('company_id', (int) $raffle['company_id'])
@@ -215,6 +300,37 @@ class Store extends Controller
             ->get()
             ->getResultArray();
 
+        // Último sorteo ejecutado (resultado público en la tienda)
+        $lastDraw = $this->db->table('draws')
+            ->where('raffle_id', (int) $raffle['id'])
+            ->where('status', 'COMPLETED')
+            ->orderBy('executed_at', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+
+        $lastWinners = [];
+        if ($lastDraw) {
+            $lastWinners = $this->db->table('winners w')
+                ->select('w.status, tn.number, pt.name AS participant_name, pt.last_name, pr.name AS prize_name')
+                ->join('participants pt', 'pt.id = w.participant_id', 'left')
+                ->join('ticket_numbers tn', 'tn.id = w.ticket_number_id', 'left')
+                ->join('prizes pr', 'pr.id = w.prize_id', 'left')
+                ->where('w.draw_id', (int) $lastDraw['id'])
+                ->get()
+                ->getResultArray();
+        }
+
+        // Próximo sorteo programado (para mostrar "sigue jugando")
+        $nextDraw = $this->db->table('draws')
+            ->select('scheduled_at')
+            ->where('raffle_id', (int) $raffle['id'])
+            ->where('status', 'SCHEDULED')
+            ->orderBy('scheduled_at', 'ASC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+
         return view('pages/store/show', [
             'title'          => esc($raffle['name']) . ' - Participa en línea',
             'raffle'         => $raffle,
@@ -224,6 +340,10 @@ class Store extends Controller
             'initialTickets' => $initialTickets,
             'gateways'       => $gateways,
             'promotions'     => $promotions,
+            'storeCompany'   => $storeCompany,
+            'lastDraw'       => $lastDraw,
+            'lastWinners'    => $lastWinners,
+            'nextDraw'       => $nextDraw,
         ]);
     }
 
@@ -734,6 +854,7 @@ class Store extends Controller
             'wompiSignature' => $wompiSignature,
             'manualGateway'  => $manualGateway,
             'manualConfig'   => $manualConfig,
+            'storeCompany'   => $this->db->table('companies')->where('id', $companyId)->where('status', 'ACTIVE')->where('deleted_at', null)->get()->getRowArray(),
         ]);
     }
 
@@ -794,6 +915,7 @@ class Store extends Controller
             'participant' => $participant,
             'items'       => $items,
             'payment'     => $payment,
+            'storeCompany' => $this->db->table('companies')->where('id', (int) $sale['company_id'])->where('status', 'ACTIVE')->where('deleted_at', null)->get()->getRowArray(),
         ]);
     }
 
@@ -883,6 +1005,13 @@ class Store extends Controller
                     ->getResultArray();
 
                 foreach ($sales as &$s) {
+                    $part = $this->db->table('participants')
+                        ->select('name, last_name')
+                        ->where('id', $s['participant_id'])
+                        ->get()
+                        ->getRowArray();
+                    $s['buyer_name'] = trim(($part['name'] ?? '') . ' ' . ($part['last_name'] ?? ''));
+
                     $tickets = $this->db->table('sale_items si')
                         ->select('t.id, t.code, t.status, r.name as raffle_name, r.code as raffle_code')
                         ->join('tickets t', 't.id = si.ticket_id')
@@ -931,6 +1060,7 @@ class Store extends Controller
             'sales'          => $sales,
             'searched'       => $searched,
             'unboughtTicket' => $unboughtTicket,
+            'storeCompany'   => $this->resolveStoreCompany()['company'],
         ]);
     }
 
@@ -951,15 +1081,11 @@ class Store extends Controller
         }
 
         $settings = [];
+        $storeCompany = null;
         try {
-            $company = $this->db->table('companies')
-                ->where('status', 'ACTIVE')
-                ->where('deleted_at', null)
-                ->orderBy('id', 'ASC')
-                ->get()
-                ->getRowArray();
-            if ($company) {
-                $decoded = json_decode($company['settings'] ?? '{}', true);
+            $storeCompany = $this->resolveStoreCompany()['company'];
+            if ($storeCompany) {
+                $decoded = json_decode($storeCompany['settings'] ?? '{}', true);
                 $settings = is_array($decoded) ? $decoded : [];
             }
         } catch (\Throwable $e) {}
@@ -974,6 +1100,7 @@ class Store extends Controller
             'slug'    => $slug,
             'heading' => $docs[$slug]['heading'],
             'text'    => $text,
+            'storeCompany' => $storeCompany,
         ]);
     }
 

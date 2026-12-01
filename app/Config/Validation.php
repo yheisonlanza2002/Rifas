@@ -1006,6 +1006,104 @@ class Validation extends BaseConfig
         ],
     ];
 
+    /** Configuración de modo de pago de un empleado (módulo comisiones) */
+    public array $commissionConfig = [
+        'user_id' => [
+            'rules'  => 'required|is_natural_no_zero',
+            'errors' => [
+                'required'           => 'El empleado es obligatorio.',
+                'is_natural_no_zero' => 'Debe seleccionar un empleado válido.',
+            ],
+        ],
+        'payment_mode' => [
+            'rules'  => 'required|in_list[PER_TICKET,PER_DAY,SALARY]',
+            'errors' => [
+                'required' => 'El modo de pago es obligatorio.',
+                'in_list'  => 'Modo de pago no válido.',
+            ],
+        ],
+        'rate_type' => [
+            'rules'  => 'permit_empty|in_list[PERCENT,FIXED]',
+            'errors' => [
+                'in_list' => 'Tipo de tasa no válido.',
+            ],
+        ],
+        'percent' => [
+            'rules'  => 'permit_empty|decimal|greater_than_equal_to[0]|less_than_equal_to[100]',
+            'errors' => [
+                'decimal'              => 'El porcentaje debe ser un número decimal válido.',
+                'less_than_equal_to'   => 'El porcentaje no puede exceder 100%.',
+            ],
+        ],
+        'fixed_amount' => [
+            'rules'  => 'permit_empty|decimal|greater_than_equal_to[0]',
+            'errors' => [
+                'decimal' => 'El monto por boleta debe ser un número decimal válido.',
+            ],
+        ],
+        'daily_amount' => [
+            'rules'  => 'permit_empty|decimal|greater_than_equal_to[0]',
+            'errors' => [
+                'decimal' => 'El monto diario debe ser un número decimal válido.',
+            ],
+        ],
+        'salary_amount' => [
+            'rules'  => 'permit_empty|decimal|greater_than_equal_to[0]',
+            'errors' => [
+                'decimal' => 'El salario debe ser un número decimal válido.',
+            ],
+        ],
+    ];
+
+    /** Pago de comisiones/salario a un empleado */
+    public array $commissionPayout = [
+        'seller_id' => [
+            'rules'  => 'required|is_natural_no_zero',
+            'errors' => [
+                'required'           => 'El empleado es obligatorio.',
+                'is_natural_no_zero' => 'Debe seleccionar un empleado válido.',
+            ],
+        ],
+        'date_from' => [
+            'rules'  => 'required|valid_date',
+            'errors' => [
+                'required'   => 'La fecha inicial es obligatoria.',
+                'valid_date' => 'La fecha inicial no es válida.',
+            ],
+        ],
+        'date_to' => [
+            'rules'  => 'required|valid_date',
+            'errors' => [
+                'required'   => 'La fecha final es obligatoria.',
+                'valid_date' => 'La fecha final no es válida.',
+            ],
+        ],
+        'method' => [
+            'rules'  => 'permit_empty|in_list[CASH,TRANSFER]',
+            'errors' => [
+                'in_list' => 'Método de pago no válido.',
+            ],
+        ],
+        'amount' => [
+            'rules'  => 'permit_empty|decimal|greater_than_equal_to[0]',
+            'errors' => [
+                'decimal' => 'El monto debe ser un número decimal válido.',
+            ],
+        ],
+        'reference' => [
+            'rules'  => 'permit_empty|max_length[100]',
+            'errors' => [
+                'max_length' => 'La referencia no puede exceder 100 caracteres.',
+            ],
+        ],
+        'notes' => [
+            'rules'  => 'permit_empty|max_length[500]',
+            'errors' => [
+                'max_length' => 'Las notas no pueden exceder 500 caracteres.',
+            ],
+        ],
+    ];
+
     /** Crear pasarela de pago */
     public array $gatewayCreate = [
         'name' => [
@@ -1743,6 +1841,78 @@ class Validation extends BaseConfig
                 'required'   => 'Escribe un mensaje para responder.',
                 'max_length' => 'El mensaje no puede exceder 5000 caracteres.',
             ],
+        ],
+    ];
+
+    // ========================================================================
+    // API PÚBLICA (landing)
+    // ========================================================================
+
+    /** POST /api/v1/suscripciones — alta de tenant desde la landing */
+    public array $apiSubscription = [
+        'plan' => [
+            'rules'  => 'required|in_list[BASIC,NORMAL,PREMIUM]',
+            'errors' => [
+                'required' => 'El plan es obligatorio.',
+                'in_list'  => 'El plan seleccionado no es válido.',
+            ],
+        ],
+        'billing_cycle' => [
+            'rules'  => 'required|in_list[MONTHLY,YEARLY]',
+            'errors' => [
+                'required' => 'El ciclo de facturación es obligatorio.',
+                'in_list'  => 'El ciclo de facturación no es válido.',
+            ],
+        ],
+        'company_name' => [
+            'rules'  => 'required|trim|min_length[3]|max_length[180]',
+            'errors' => [
+                'required'  => 'El nombre de la empresa es obligatorio.',
+                'min_length'=> 'El nombre debe tener al menos 3 caracteres.',
+                'max_length'=> 'El nombre no puede exceder 180 caracteres.',
+            ],
+        ],
+        'document_type' => [
+            'rules'  => 'permit_empty|in_list[CC,NIT,CE,TI,PAP,PA]',
+            'errors' => [
+                'in_list' => 'El tipo de documento no es válido.',
+            ],
+        ],
+        'document_number' => [
+            'rules'  => 'permit_empty|trim|max_length[30]',
+        ],
+        'phone' => [
+            'rules'  => 'permit_empty|trim|max_length[30]',
+        ],
+        'admin_name' => [
+            'rules'  => 'required|trim|min_length[2]|max_length[120]',
+            'errors' => [
+                'required'   => 'El nombre del administrador es obligatorio.',
+                'min_length' => 'El nombre debe tener al menos 2 caracteres.',
+            ],
+        ],
+        'admin_last_name' => [
+            'rules'  => 'permit_empty|trim|max_length[120]',
+        ],
+        'admin_email' => [
+            'rules'  => 'required|trim|valid_email|max_length[150]',
+            'errors' => [
+                'required'    => 'El email es obligatorio.',
+                'valid_email' => 'Ingresa un email válido.',
+            ],
+        ],
+        'admin_password' => [
+            'rules'  => 'required|min_length[8]|max_length[255]',
+            'errors' => [
+                'required'   => 'La contraseña es obligatoria.',
+                'min_length' => 'La contraseña debe tener al menos 8 caracteres.',
+            ],
+        ],
+        'payment_method' => [
+            'rules'  => 'permit_empty|trim|max_length[50]',
+        ],
+        'payment_reference' => [
+            'rules'  => 'permit_empty|trim|max_length[120]',
         ],
     ];
 }

@@ -70,8 +70,14 @@ class Security extends BaseConfig
      * --------------------------------------------------------------------------
      *
      * Regenerate CSRF Token on every submission.
+     *
+     * Desactivado: con modo 'cookie' y regenerate=true, cualquier POST AJAX
+     * exitoso (ej: modal "Nueva Lotería" en Crear rifa) rotaba la cookie CSRF
+     * y dejaba el token del formulario principal obsoleto → SecurityException
+     * #403 al enviar. La protección CSRF sigue activa: el token sigue vigente
+     * hasta expirar ($expires).
      */
-    public bool $regenerate = true;
+    public bool $regenerate = false;
 
     /**
      * --------------------------------------------------------------------------

@@ -305,19 +305,36 @@ class Draws extends BaseController
         ]);
 
         $siguiente = null;
+        $prize     = null;
         if (!empty($draw['prize_id'])) {
-            $prize = $this->prizeModel->find($draw['prize_id']);
-            $siguiente = $this->programarSiguienteSorteo($draw, $prize ?? [], $raffle);
+            $prize     = $this->prizeModel->find($draw['prize_id']);
+            $siguiente = $this->programarSiguienteSorteo($draw, $prize ?? [], $raffle, $sinGanador);
+            if ($prize) {
+                // Releer: programar pudo acumular el valor o marcar la decisión.
+                $prize = $this->prizeModel->find($draw['prize_id']);
+            }
         }
 
-        if ($sinGanador) {
+        if (!empty($prize['pending_decision'])) {
+            $acumulado = (float) ($prize['current_value'] ?? $prize['value'] ?? 0);
+            $mensaje   = '¡Ganador! Se jugó el acumulado de $ ' . number_format($acumulado, 0, ',', '.')
+                . '. En Premios decide: <strong>Continuar el ciclo</strong> (reinicia al valor base) o <strong>Parar el premio</strong>.';
+        } elseif ($sinGanador) {
             $mensaje = "Sorteo ejecutado. Ninguna boleta vendida tiene el número {$resultado}.";
+            if (($prize['accumulation_mode'] ?? 'NONE') === 'ACCUMULATIVE'
+                && (float) ($prize['current_value'] ?? 0) > (float) ($prize['value'] ?? 0)) {
+                $mensaje .= ' El acumulado sube a $ ' . number_format((float) $prize['current_value'], 0, ',', '.') . '.';
+            }
         } else {
             $mensaje = 'Sorteo ejecutado correctamente. ' . count($winners) . ' ganador(es) seleccionado(s).';
         }
 
-        if ($siguiente) {
+        if (!empty($prize['pending_decision'])) {
+            // Sin siguiente sorteo hasta que el organizador decida.
+        } elseif ($siguiente) {
             $mensaje .= ' Siguiente sorteo programado para ' . date('d/m/Y', strtotime($siguiente)) . '.';
+        } else {
+            $mensaje .= ' No hay siguiente sorteo programado: crea uno nuevo o cierra la rifa para continuar.';
         }
 
         return redirect()->to(base_url('sorteos'))
@@ -341,9 +358,41 @@ class Draws extends BaseController
         return $fila ?: null;
     }
 
-    private function programarSiguienteSorteo(array $draw, array $prize, array $raffle): ?string
+    private function programarSiguienteSorteo(array $draw, array $prize, array $raffle, bool $sinGanador = false): ?string
     {
-        if (($prize['prize_type'] ?? '') !== 'MONEY' || empty($prize['recurrence_days'])) {
+        $tipo          = (string) ($prize['prize_type'] ?? '');
+        $dias          = (int) ($prize['recurrence_days'] ?? 0);
+        $esAcumulativo = ($prize['accumulation_mode'] ?? 'NONE') === 'ACCUMULATIVE';
+
+        if ($tipo === 'MONEY') {
+            if ($dias <= 0) {
+                return null;
+            }
+
+            if ($esAcumulativo) {
+                if (!$sinGanador) {
+                    // Alguien ganó el acumulado: el organizador decide continuar o parar.
+                    $this->prizeModel->update((int) $prize['id'], ['pending_decision' => 1]);
+                    return null;
+                }
+
+                // Sin ganador: el valor acumulado crece con la base de este premio.
+                $base = (float) ($prize['value'] ?? 0);
+                if ($base > 0) {
+                    $actual = (float) ($prize['current_value'] ?? $base);
+                    $this->prizeModel->update((int) $prize['id'], ['current_value' => $actual + $base]);
+                }
+            }
+            // Modo fijo: se sigue jugando el mismo valor en el próximo sorteo.
+        } elseif ($tipo === 'PRIZE') {
+            if (!$sinGanador) {
+                // El premio fue ganado: la siguiente fecha la decide el admin.
+                return null;
+            }
+            if ($dias <= 0) {
+                $dias = 7; // Sin recurrencia configurada: sigue jugando cada 7 días.
+            }
+        } else {
             return null;
         }
 
@@ -351,7 +400,16 @@ class Draws extends BaseController
             return null;
         }
 
-        $dias = (int) $prize['recurrence_days'];
+        // Evitar duplicados si ya hay un sorteo programado para esta rifa+premio.
+        $yaProgramado = $this->drawModel
+            ->where('raffle_id', (int) $draw['raffle_id'])
+            ->where('prize_id', (int) $draw['prize_id'])
+            ->where('status', 'SCHEDULED')
+            ->countAllResults();
+        if ($yaProgramado > 0) {
+            return null;
+        }
+
         $siguiente = date('Y-m-d H:i:s', strtotime($draw['scheduled_at'] . ' +' . $dias . ' days'));
 
         if (!empty($raffle['end_at']) && strtotime($siguiente) > strtotime($raffle['end_at'])) {
@@ -373,7 +431,7 @@ class Draws extends BaseController
         return $siguiente;
     }
 
-    public function results(int $id): string
+    public function results(int $id)
     {
         $draw = $this->findDrawOrFail($id);
         if (!is_array($draw)) {
@@ -383,9 +441,13 @@ class Draws extends BaseController
 
         $winners = $this->winnerModel->findByDraw($id);
 
-        $prizes = $this->prizeModel
-            ->whereIn('id', array_column($winners, 'prize_id'))
-            ->findAll();
+        $prizes = [];
+        $prizeIds = array_filter(array_column($winners, 'prize_id'));
+        if (!empty($prizeIds)) {
+            $prizes = $this->prizeModel
+                ->whereIn('id', $prizeIds)
+                ->findAll();
+        }
         $prizeMap = array_column($prizes, null, 'id');
 
         $participants = [];

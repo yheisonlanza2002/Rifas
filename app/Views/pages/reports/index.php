@@ -250,6 +250,60 @@
     </div>
 </div>
 
+<!-- COMISIONES POR VENDEDOR (solo ventas pagadas) -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+        <h6 class="mb-0 fw-bold text-dark"><i class='bx bx-money me-2 text-warning'></i>Comisiones por Vendedor</h6>
+        <small class="text-muted">Generada / Pagada / Pendiente (posible ganancia) — del <?= date('d/m/Y', strtotime($dateFrom)) ?> al <?= date('d/m/Y', strtotime($dateTo)) ?></small>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th class="ps-4">Vendedor</th>
+                        <th class="text-end">Ventas pagadas</th>
+                        <th class="text-end">Boletas</th>
+                        <th class="text-end">Recaudado</th>
+                        <th class="text-end">Comisión generada</th>
+                        <th class="text-end">Pagada</th>
+                        <th class="text-end">Pendiente</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($commissionsBySeller)): ?>
+                        <tr><td colspan="7" class="text-center text-muted py-4">
+                            No hay ventas pagadas ni comisiones en el período.
+                        </td></tr>
+                    <?php endif; ?>
+                    <?php foreach ($commissionsBySeller as $cb): ?>
+                        <tr>
+                            <td class="ps-4 fw-semibold"><?= esc($cb['seller_name']) ?></td>
+                            <td class="text-end"><?= (int) $cb['sales'] ?></td>
+                            <td class="text-end"><?= (int) $cb['tickets'] ?></td>
+                            <td class="text-end">$ <?= number_format((float) $cb['revenue'], 0, ',', '.') ?></td>
+                            <td class="text-end fw-bold text-primary">$ <?= number_format((float) $cb['generated'], 0, ',', '.') ?></td>
+                            <td class="text-end fw-bold text-success">$ <?= number_format((float) $cb['paid'], 0, ',', '.') ?></td>
+                            <td class="text-end fw-bold text-warning">$ <?= number_format((float) $cb['pending'], 0, ',', '.') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!empty($commissionsBySeller)): ?>
+                        <tr class="table-light fw-bold">
+                            <td class="ps-4">Totales</td>
+                            <td class="text-end"><?= array_sum(array_column($commissionsBySeller, 'sales')) ?></td>
+                            <td class="text-end"><?= array_sum(array_column($commissionsBySeller, 'tickets')) ?></td>
+                            <td class="text-end">$ <?= number_format(array_sum(array_column($commissionsBySeller, 'revenue')), 0, ',', '.') ?></td>
+                            <td class="text-end text-primary">$ <?= number_format(array_sum(array_column($commissionsBySeller, 'generated')), 0, ',', '.') ?></td>
+                            <td class="text-end text-success">$ <?= number_format(array_sum(array_column($commissionsBySeller, 'paid')), 0, ',', '.') ?></td>
+                            <td class="text-end text-warning">$ <?= number_format(array_sum(array_column($commissionsBySeller, 'pending')), 0, ',', '.') ?></td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
 <!-- DETALLE DE VENTAS DEL PERÍODO -->
 <div class="card shadow-sm border-0">
     <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">

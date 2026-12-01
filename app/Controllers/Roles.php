@@ -28,9 +28,14 @@ class Roles extends BaseController
 
     public function index(): string
     {
-        $roles = $this->roleModel
-            ->orderBy('name', 'ASC')
-            ->findAll();
+        $query = $this->roleModel->orderBy('name', 'ASC');
+
+        // Aislamiento: el SUPER_ADMIN no aparece en Roles para administradores de empresa
+        if (!$this->isSuperAdmin()) {
+            $query->where('name !=', 'SUPER_ADMIN');
+        }
+
+        $roles = $query->findAll();
 
         $rolesConContadores = array_map(function ($rol) {
             $rol['total_permisos'] = count($this->roleModel->getPermissions($rol['id']));
@@ -43,6 +48,7 @@ class Roles extends BaseController
             'roles'   => $rolesConContadores,
             'scopes'  => self::SCOPES,
             'statuses' => self::STATUSES,
+            'isSuperAdmin' => $this->isSuperAdmin(),
         ]);
     }
 
@@ -94,6 +100,11 @@ class Roles extends BaseController
             return $role;
         }
 
+        if ($role['is_system'] && !$this->isSuperAdmin()) {
+            return redirect()->to(base_url('roles'))
+                ->with('error', 'No se puede editar un rol del sistema.');
+        }
+
         $permissions = $this->permissionModel
             ->where('status', 'ACTIVE')
             ->orderBy('module', 'ASC')
@@ -120,7 +131,7 @@ class Roles extends BaseController
             return $role;
         }
 
-        if ($role['is_system']) {
+        if ($role['is_system'] && !$this->isSuperAdmin()) {
             return redirect()->to(base_url('roles'))
                 ->with('error', 'No se puede editar un rol del sistema.');
         }
@@ -157,7 +168,7 @@ class Roles extends BaseController
             return $role;
         }
 
-        if ($role['is_system']) {
+        if ($role['is_system'] && !$this->isSuperAdmin()) {
             return redirect()->to(base_url('roles'))
                 ->with('error', 'No se puede eliminar un rol del sistema.');
         }
@@ -179,6 +190,11 @@ class Roles extends BaseController
         $role = $this->findRoleOrFail($id);
         if (!is_array($role)) {
             return $role;
+        }
+
+        if ($role['is_system'] && !$this->isSuperAdmin()) {
+            return redirect()->to(base_url('roles'))
+                ->with('error', 'No se pueden ver los permisos de un rol del sistema.');
         }
 
         $permisos = $this->permissionModel
@@ -208,6 +224,11 @@ class Roles extends BaseController
         $role = $this->findRoleOrFail($id);
         if (!is_array($role)) {
             return $role;
+        }
+
+        if ($role['is_system'] && !$this->isSuperAdmin()) {
+            return redirect()->to(base_url('roles'))
+                ->with('error', 'No se pueden modificar los permisos de un rol del sistema.');
         }
 
         $permissionIds = $this->request->getPost('permisos') ?? [];

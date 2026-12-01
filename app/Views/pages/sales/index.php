@@ -155,11 +155,17 @@
 								</td>
 								<td>
 									<div class="fw-semibold text-dark"><?= esc($nombre ?: '—') ?></div>
+									<?php if (!empty($s['seller_name'])): ?>
+										<div class="small text-muted"><i class='bx bx-user-check me-1'></i>Vendida por: <span class="fw-semibold"><?= esc($s['seller_name']) ?></span></div>
+									<?php endif; ?>
 								</td>
 								<td class="text-center">
 									<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">
 										<?= (int) $items ?> boleta(s)
 									</span>
+									<?php if (!empty($raffleNames[(int) $s['id']])): ?>
+										<div class="small text-muted mt-1"><i class='bx bx-trophy me-1'></i><?= esc($raffleNames[(int) $s['id']]) ?></div>
+									<?php endif; ?>
 								</td>
 								<td>
 									<div class="fw-bold">$ <?= number_format($total, 0, ',', '.') ?></div>
@@ -192,7 +198,12 @@
 									<?php endif; ?>
 								</td>
 								<td class="text-center pe-4">
-									<div class="d-flex justify-content-center gap-1">
+									<div class="d-flex justify-content-center gap-1 flex-wrap">
+										<button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 js-ver-boletas"
+												data-url="<?= base_url('ventas/' . (int) $s['id'] . '/detalle') ?>"
+												title="Ver boletas compradas por este participante">
+											<i class='bx bx-show me-1'></i> Ver boletas
+										</button>
 										<?php if ($s['status'] === 'PENDING'): ?>
 											<a href="<?= base_url('ventas/' . $s['id'] . '/registrar-pago') ?>"
 											   class="btn btn-sm btn-success rounded-pill px-3" title="Registrar pago">
@@ -232,4 +243,125 @@
 	<?php endif; ?>
 </div>
 
+<!-- MODAL: BOLETAS DE LA VENTA -->
+<div class="modal fade" id="modalBoletas" tabindex="-1" aria-hidden="true">
+	<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+		<div class="modal-content rounded-4 border-0 shadow">
+			<div class="modal-header border-bottom pb-2">
+				<div>
+					<h5 class="modal-title fw-bold mb-0"><i class='bx bx-purchase-tag-alt me-1 text-primary'></i> Boletas de la venta</h5>
+					<div id="mb-subtitle" class="small text-muted mt-1"></div>
+				</div>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+			</div>
+			<div class="modal-body pt-3" id="mb-body">
+				<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+(function () {
+	const modal = new bootstrap.Modal(document.getElementById('modalBoletas'));
+	const body = document.getElementById('mb-body');
+	const subtitle = document.getElementById('mb-subtitle');
+
+	function esc(str) {
+		return String(str ?? '').replace(/[&<>"']/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+		});
+	}
+
+	function money(n, cur) {
+		return '$ ' + Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 }) + ' ' + esc(cur || 'COP');
+	}
+
+	function statusBadge(st) {
+		if (st === 'PAID') return '<span class="badge bg-success rounded-pill"><i class="bx bx-check-double me-1"></i>Pagada</span>';
+		if (st === 'PENDING') return '<span class="badge bg-warning text-dark rounded-pill"><i class="bx bx-time me-1"></i>Pendiente</span>';
+		if (st === 'CANCELLED') return '<span class="badge bg-secondary rounded-pill"><i class="bx bx-x me-1"></i>Cancelada</span>';
+		return '<span class="badge bg-light text-dark border rounded-pill">' + esc(st) + '</span>';
+	}
+
+	function render(d) {
+		const s = d.sale;
+		subtitle.innerHTML = '<span class="font-monospace fw-semibold">' + esc(s.code) + '</span> ' + statusBadge(s.status);
+
+		const p = d.participant || {};
+		const buyer = ((p.name || '') + ' ' + (p.last_name || '')).trim() || '—';
+		let html = '';
+
+		html += '<div class="row g-3 small mb-3">';
+		html += '<div class="col-sm-6"><span class="text-muted">Comprador:</span><strong class="d-block text-dark">' + esc(buyer) + '</strong>';
+		if (p.phone) html += '<span class="text-muted">Tel: ' + esc(p.phone) + '</span>';
+		if (p.document_number) html += '<span class="text-muted d-block">Doc: ' + esc((p.document_type || 'CC') + ' ' + p.document_number) + '</span>';
+		html += '</div>';
+		html += '<div class="col-sm-6 text-sm-end"><span class="text-muted">Vendida por:</span><strong class="d-block text-dark">' + esc(d.seller_name || 'Sin vendedor') + '</strong>';
+		html += '<span class="text-muted">Fecha: ' + esc((s.created_at || '').substring(0, 16)) + '</span></div>';
+		html += '</div>';
+
+		html += '<div class="fw-bold small text-uppercase text-muted mb-2"><i class="bx bx-purchase-tag me-1"></i>Boletas (' + d.items.length + ')</div>';
+		if (!d.items.length) {
+			html += '<div class="text-muted small mb-3">Sin boletas asociadas.</div>';
+		} else {
+			html += '<div class="d-flex flex-wrap gap-3 mb-2">';
+			d.items.forEach(function (it) {
+				const nums = (it.numbers && it.numbers.length) ? it.numbers.join(', ') : it.ticket_code;
+				html += '<div class="text-center">'
+					+ '<span class="badge bg-primary fs-6 px-3 py-2 rounded">' + esc(nums) + ' <small class="opacity-75 font-11">(#' + esc(it.ticket_code) + ')</small></span>'
+					+ '<div class="small text-muted mt-1"><i class="bx bx-trophy me-1"></i>' + esc(it.raffle_name || '—') + '</div>'
+					+ '</div>';
+			});
+			html += '</div>';
+		}
+
+		html += '<div class="row g-2 small mb-2 border-top pt-3">';
+		html += '<div class="col-4"><span class="text-muted d-block">Total</span><strong>' + money(s.total, s.currency) + '</strong></div>';
+		html += '<div class="col-4"><span class="text-muted d-block">Pagado</span><strong class="text-success">' + money(s.paid_amount, s.currency) + '</strong></div>';
+		html += '<div class="col-4"><span class="text-muted d-block">Pendiente</span><strong class="' + (Number(s.pending_amount) > 0 ? 'text-danger' : 'text-success') + '">' + money(s.pending_amount, s.currency) + '</strong></div>';
+		html += '</div>';
+
+		if (d.payments && d.payments.length) {
+			html += '<div class="fw-bold small text-uppercase text-muted mt-3 mb-1"><i class="bx bx-wallet me-1"></i>Pagos</div>';
+			html += '<div class="list-group list-group-flush small">';
+			d.payments.forEach(function (pay) {
+				let st;
+				if (pay.status === 'COMPLETED') st = '<span class="badge bg-success">Completado</span>';
+				else if (pay.status === 'PENDING') st = '<span class="badge bg-warning text-dark">Pendiente</span>';
+				else st = '<span class="badge bg-secondary">' + esc(pay.status) + '</span>';
+				const when = (pay.paid_at || pay.created_at || '').substring(0, 16);
+				html += '<div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">'
+					+ '<span>' + esc(pay.payment_method) + ' <span class="text-muted">· ' + esc(when) + '</span></span>'
+					+ '<span class="text-nowrap">' + money(pay.amount, s.currency) + ' ' + st + '</span></div>';
+			});
+			html += '</div>';
+		}
+
+		if (s.notes) html += '<div class="small text-muted mt-3"><i class="bx bx-note me-1"></i>' + esc(s.notes) + '</div>';
+
+		body.innerHTML = html;
+	}
+
+	document.querySelectorAll('.js-ver-boletas').forEach(function (btn) {
+		btn.addEventListener('click', function () {
+			subtitle.textContent = 'Cargando...';
+			body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>';
+			modal.show();
+			fetch(btn.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+				.then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+				.then(function (res) {
+					if (res.status !== 200 || !res.j.ok) throw new Error(res.j.message || 'No se pudo cargar el detalle.');
+					render(res.j);
+				})
+				.catch(function (e) {
+					body.innerHTML = '<div class="alert alert-danger mb-0"><i class="bx bx-error me-1"></i>' + esc(e.message) + '</div>';
+				});
+		});
+	});
+})();
+</script>
 <?= $this->endSection() ?>

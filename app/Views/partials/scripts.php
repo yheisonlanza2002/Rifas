@@ -88,6 +88,68 @@
 	</script>
 	<?= swal_confirm_script() ?>
 	<?= render_flash_alerts() ?>
+	<script>
+		// ============================================================
+		// Vigilancia de sesión — una sesión activa por navegador
+		// Si otra pestaña inicia/cierra sesión, esta pestaña se avisa
+		// con un toast y vuelve al login.
+		// ============================================================
+		(function () {
+			'use strict';
+			if (/\/auth\/login\/?$/.test(window.location.pathname)) {
+				try { sessionStorage.removeItem('session_epoch'); } catch (e) {}
+				return;
+			}
+			var meta = document.querySelector('meta[name="session-epoch"]');
+			if (!meta) return;
+			var epoch = meta.getAttribute('content') || '';
+			if (!epoch) return;
+			var loginUrl = <?= json_encode(base_url('auth/login')) ?>;
+			var checkUrl = <?= json_encode(base_url('auth/verificar-sesion')) ?>;
+			var kicked = false;
+
+			function kick(message) {
+				if (kicked) return;
+				kicked = true;
+				try { sessionStorage.removeItem('session_epoch'); } catch (e) {}
+				showToast(message, 'warning', 3500);
+				setTimeout(function () { window.location.href = loginUrl; }, 2500);
+			}
+
+			var stored = null;
+			try { stored = sessionStorage.getItem('session_epoch'); } catch (e) {}
+			if (stored && stored !== epoch) {
+				kick('Se inició otra sesión en este navegador. Vuelve a iniciar sesión.');
+				return;
+			}
+			if (!stored) {
+				try { sessionStorage.setItem('session_epoch', epoch); } catch (e) {}
+			}
+
+			function checkSession() {
+				if (kicked) return Promise.resolve();
+				return fetch(checkUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+					.then(function (r) { return r.ok ? r.json() : null; })
+					.then(function (j) {
+						if (!j) return;
+						if (j.epoch !== epoch) {
+							kick(j.epoch
+								? 'Se inició otra sesión en este navegador. Vuelve a iniciar sesión.'
+								: 'Tu sesión se cerró o expiró. Vuelve a iniciar sesión.');
+						}
+					})
+					.catch(function () {});
+			}
+
+			setInterval(checkSession, 10000);
+			document.addEventListener('visibilitychange', function () {
+				if (!document.hidden) checkSession();
+			});
+			window.addEventListener('pageshow', function (e) {
+				if (e.persisted) checkSession();
+			});
+		})();
+	</script>
 	<?php if (!empty($page_js)): ?>
 		<script src="<?= base_url('assets/js/' . $page_js) ?>"></script>
 	<?php endif; ?>

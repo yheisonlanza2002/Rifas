@@ -13,11 +13,14 @@
 			</ol>
 		</nav>
 	</div>
-	<div class="ms-auto">
-		<a href="<?= base_url('tienda/soporte') ?>" target="_blank" class="btn btn-outline-primary px-3">
-			<i class="bx bx-link-external"></i> Ver Formulario Público
-		</a>
-	</div>
+				<div class="ms-auto d-flex gap-2">
+					<a href="<?= base_url('soporte/plataforma') ?>" class="btn btn-warning px-3">
+						<i class="bx bx-headphone"></i> Soporte Plataforma
+					</a>
+					<a href="<?= base_url('tienda/soporte') ?>" target="_blank" class="btn btn-outline-primary px-3">
+						<i class="bx bx-link-external"></i> Ver Formulario Público
+					</a>
+				</div>
 </div>
 <!--end breadcrumb-->
 
@@ -75,6 +78,7 @@
 							<thead>
 								<tr>
 									<th>Código</th>
+									<th>Tipo</th>
 									<th>Cliente</th>
 									<th>Asunto</th>
 									<th>Estado</th>
@@ -94,6 +98,13 @@
 									<?php $st = $statusLabels[$t['status']] ?? ['?', 'bg-secondary']; ?>
 									<tr>
 										<td><span class="badge bg-light text-dark border fw-semibold"><?= esc($t['code']) ?></span></td>
+										<td>
+											<?php if (($t['scope'] ?? 'TENANT') === 'PLATFORM'): ?>
+												<span class="badge bg-warning text-dark">Plataforma</span>
+											<?php else: ?>
+												<span class="badge bg-info text-dark">Clientes</span>
+											<?php endif; ?>
+										</td>
 										<td>
 											<div class="fw-semibold"><?= esc($t['name']) ?></div>
 											<small class="text-muted"><?= esc($t['email']) ?></small>

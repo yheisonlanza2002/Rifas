@@ -12,6 +12,8 @@ class DatabaseSeeder extends Seeder
         $this->call('CompanySeeder');
         $this->call('RolePermissionSeeder');
         $this->call('UserSeeder');
+        $this->call('DemoSeeder');
+        $this->call('DemoDataSeeder');
         $this->call('RaffleDemoSeeder');
         $this->call('RaffleSettingSeeder');
         $this->call('EmailTemplateSeeder');

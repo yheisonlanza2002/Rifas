@@ -14,9 +14,10 @@ class PrizeModel extends Model
     protected $protectFields    = true;
     protected $allowedFields    = [
         'uuid', 'raffle_id', 'lottery_id', 'name', 'description',
-        'position', 'quantity', 'value', 'currency',
+        'position', 'quantity', 'value', 'current_value', 'currency',
         'image', 'odds', 'status', 'prize_type',
-        'recurrence_days', 'draw_date', 'prize_image',
+        'recurrence_days', 'accumulation_mode', 'pending_decision',
+        'draw_date', 'prize_image',
     ];
 
     protected $useTimestamps = true;
