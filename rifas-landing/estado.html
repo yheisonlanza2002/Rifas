@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consultar solicitud — Rifas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="logo"><span class="logo-mark">R</span> Rifas</a>
+      <div class="nav-cta"><a href="index.html" class="btn btn-outline">Inicio</a></div>
+    </div>
+  </header>
+
+  <div class="page-narrow">
+    <div class="card">
+      <h1>Consultar estado de solicitud</h1>
+      <p class="sub">Ingresa el folio que recibiste al enviar tu solicitud.</p>
+
+      <div class="form-error" id="formError"></div>
+
+      <form id="searchForm" style="display:flex; gap:10px; margin-bottom: 26px;">
+        <div class="field" style="flex:1;">
+          <input type="text" id="folioInput" placeholder="Ej: RF-27B01844" required style="text-transform:uppercase;">
+        </div>
+        <button type="submit" class="btn btn-primary">Consultar</button>
+      </form>
+
+      <div id="resultBox" style="display:none;">
+        <div style="text-align:center;">
+          <span class="state-badge" id="stateBadge">—</span>
+        </div>
+        <div class="status-detail">
+          <div class="row"><span>Folio</span><b id="rFolio">—</b></div>
+          <div class="row"><span>Empresa</span><b id="rEmpresa">—</b></div>
+          <div class="row"><span>Plan</span><b id="rPlan">—</b></div>
+          <div class="row"><span>Monto</span><b id="rMonto">—</b></div>
+          <div class="row"><span>Subdominio</span><b id="rSub">—</b></div>
+          <div class="row"><span>Creada</span><b id="rCreada">—</b></div>
+          <div class="row"><span>Aprobada</span><b id="rAprobada">—</b></div>
+        </div>
+        <div id="activeActions" style="display:none; text-align:center; margin-top:22px;">
+          <a href="#" class="btn btn-primary btn-lg" id="btnIngresar">Ingresar a mi cuenta</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="logo"><span class="logo-mark">R</span> Rifas</div>
+      <div>&copy; 2026 Rifas Platform.</div>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/estado.js"></script>
+</body>
+</html>

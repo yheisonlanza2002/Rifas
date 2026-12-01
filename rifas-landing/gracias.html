@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solicitud enviada — Rifas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="logo"><span class="logo-mark">R</span> Rifas</a>
+      <div class="nav-cta"><a href="index.html" class="btn btn-outline">Inicio</a></div>
+    </div>
+  </header>
+
+  <div class="page-narrow">
+    <div class="card">
+      <div class="result-box">
+        <div class="big-icon">&#10003;</div>
+        <h1>¡Solicitud enviada!</h1>
+        <p class="sub">Recibimos tu solicitud de suscripcion. Guarda tu folio para consultar el estado.</p>
+
+        <div class="folio-display" id="folio">—</div>
+
+        <div class="subdomain-box">
+          <div class="sub-label">Tu subdominio asignado</div>
+          <div class="sub-value" id="subdominio">—</div>
+        </div>
+
+        <div class="status-detail">
+          <div class="row"><span>Plan</span><b id="plan">—</b></div>
+          <div class="row"><span>Monto</span><b id="monto">—</b></div>
+          <div class="row"><span>Estado</span><b>AWAITING_PAYMENT (esperando verificacion)</b></div>
+        </div>
+
+        <div style="display:flex; gap:12px; justify-content:center; margin-top:26px; flex-wrap:wrap;">
+          <a href="estado.html" class="btn btn-primary" id="btnEstado">Consultar estado</a>
+          <a href="index.html" class="btn btn-outline">Volver al inicio</a>
+        </div>
+
+        <p class="hint" style="margin-top:20px;">En cuanto verifiquemos tu pago, tu cuenta se activara y podras ingresar con el email que registraste.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="logo"><span class="logo-mark">R</span> Rifas</div>
+      <div>&copy; 2026 Rifas Platform.</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      var folio = p.get('folio') || '';
+      document.getElementById('folio').textContent = folio || '—';
+      document.getElementById('subdominio').textContent = p.get('subdominio') || '—';
+      document.getElementById('plan').textContent = p.get('plan') || '—';
+      var monto = p.get('monto');
+      document.getElementById('monto').textContent = monto ? '$' + Number(monto).toLocaleString('es-CO') + ' COP' : '—';
+      if (folio) {
+        document.getElementById('btnEstado').href = 'estado.html?folio=' + encodeURIComponent(folio);
+      }
+    })();
+  </script>
+</body>
+</html>
