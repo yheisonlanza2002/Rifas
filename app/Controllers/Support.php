@@ -66,7 +66,10 @@ class Support extends BaseController
             'url'     => base_url('soporte/' . $code),
         ]);
 
-        return redirect()->to(base_url('tienda/soporte/consultar?codigo=' . urlencode($code) . '&email=' . urlencode(trim((string) $post['email']))))
+        $empresa = trim((string) $this->request->getGet('empresa'));
+        $empresaQs = $empresa !== '' ? '&empresa=' . urlencode($empresa) : '';
+
+        return redirect()->to(base_url('tienda/soporte/consultar?codigo=' . urlencode($code) . '&email=' . urlencode(trim((string) $post['email'])) . $empresaQs))
             ->with('success', 'Ticket creado. Tu código de seguimiento es: ' . $code . '. Guarda este correo y código para consultar respuestas.');
     }
 
@@ -118,6 +121,8 @@ class Support extends BaseController
     {
         $code  = trim((string) $this->request->getPost('ticket_code'));
         $email = trim((string) $this->request->getPost('email'));
+        $empresa = trim((string) $this->request->getGet('empresa'));
+        $empresaQs = $empresa !== '' ? '&empresa=' . urlencode($empresa) : '';
 
         $ticket = $this->db->table('support_tickets')
             ->where('code', $code)
@@ -126,12 +131,12 @@ class Support extends BaseController
             ->getRowArray();
 
         if (!$ticket) {
-            return redirect()->to(base_url('tienda/soporte/consultar'))
+            return redirect()->to(base_url('tienda/soporte/consultar') . ($empresaQs !== '' ? '?' . ltrim($empresaQs, '&') : ''))
                 ->with('error', 'No encontramos un ticket con ese código y correo.');
         }
 
         if (!$this->validateData($this->request->getPost(), 'supportReply')) {
-            return redirect()->to(base_url('tienda/soporte/consultar?codigo=' . urlencode($code) . '&email=' . urlencode($email)))
+            return redirect()->to(base_url('tienda/soporte/consultar?codigo=' . urlencode($code) . '&email=' . urlencode($email) . $empresaQs))
                 ->with('errors', $this->validator->getErrors());
         }
 
@@ -156,7 +161,7 @@ class Support extends BaseController
             'url'     => base_url('soporte/' . $ticket['code']),
         ]);
 
-        return redirect()->to(base_url('tienda/soporte/consultar?codigo=' . urlencode($code) . '&email=' . urlencode($email)))
+        return redirect()->to(base_url('tienda/soporte/consultar?codigo=' . urlencode($code) . '&email=' . urlencode($email) . $empresaQs))
             ->with('success', 'Tu respuesta fue enviada al equipo de soporte.');
     }
 

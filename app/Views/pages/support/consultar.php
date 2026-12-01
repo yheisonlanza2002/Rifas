@@ -1,13 +1,17 @@
 <?= $this->extend('layouts/store') ?>
 
 <?= $this->section('content') ?>
+<?php
+// Conservar el contexto de tienda en los enlaces/formularios
+$empresaQs = !empty($storeCompany['slug']) ? '?empresa=' . urlencode($storeCompany['slug']) : '';
+?>
 <div class="container py-5">
     <div style="max-width: 760px; margin: 0 auto;">
 
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0">
                 <li class="breadcrumb-item"><a href="<?= store_home_url() ?>">Inicio</a></li>
-                <li class="breadcrumb-item"><a href="<?= base_url('tienda/soporte') ?>">Soporte</a></li>
+                <li class="breadcrumb-item"><a href="<?= base_url('tienda/soporte') . $empresaQs ?>">Soporte</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Consultar</li>
             </ol>
         </nav>
@@ -17,7 +21,7 @@
                 <h4 class="mb-0 fw-bold"><i class='bx bx-search me-2'></i> Consultar Mi Ticket</h4>
             </div>
             <div class="card-body p-4 bg-white">
-                <form action="<?= base_url('tienda/soporte/consultar') ?>" method="GET" class="row g-3">
+                <form action="<?= base_url('tienda/soporte/consultar') . $empresaQs ?>" method="GET" class="row g-3">
                     <div class="col-md-5">
                         <label for="codigo" class="form-label small fw-bold">Código del ticket <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="codigo" name="codigo" required
@@ -38,7 +42,7 @@
         <?php if (($code ?? '') !== '' && ($email ?? '') !== '' && !$ticket): ?>
             <div class="alert alert-danger">
                 <i class='bx bx-error-circle'></i> No encontramos un ticket con ese código y correo.
-                Verifica los datos o <a href="<?= base_url('tienda/soporte') ?>">abre uno nuevo</a>.
+                Verifica los datos o <a href="<?= base_url('tienda/soporte') . $empresaQs ?>">abre uno nuevo</a>.
             </div>
         <?php endif; ?>
 
@@ -89,7 +93,7 @@
                         <?php if ($ticket['status'] !== 'CLOSED'): ?>
                             <div class="border-top pt-3">
                                 <h6 class="fw-bold mb-2"><i class='bx bx-reply me-1'></i> Responder</h6>
-                                <form action="<?= base_url('tienda/soporte/responder') ?>" method="POST">
+                                <form action="<?= base_url('tienda/soporte/responder') . $empresaQs ?>" method="POST">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="ticket_code" value="<?= esc($ticket['code']) ?>">
                                     <input type="hidden" name="email" value="<?= esc($ticket['email']) ?>">
@@ -103,7 +107,7 @@
                         <?php else: ?>
                             <div class="alert alert-secondary mb-0 small">
                                 <i class='bx bx-lock'></i> Este ticket está cerrado.
-                                <a href="<?= base_url('tienda/soporte') ?>">Abre uno nuevo</a> si necesitas más ayuda.
+                                <a href="<?= base_url('tienda/soporte') . $empresaQs ?>">Abre uno nuevo</a> si necesitas más ayuda.
                             </div>
                         <?php endif; ?>
                     <?php endif; ?>

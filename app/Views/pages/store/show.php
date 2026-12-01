@@ -60,6 +60,10 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+<?php
+// Conservar el contexto de tienda en los enlaces
+$empresaQs = !empty($storeCompany['slug']) ? '?empresa=' . urlencode($storeCompany['slug']) : '';
+?>
 <div class="container py-4">
 
     <!-- BREADCRUMB -->
@@ -541,11 +545,11 @@
                                 <input class="form-check-input ms-1 mt-1" type="checkbox" name="accept_terms" id="accept-terms" value="1">
                                 <label class="form-check-label ms-2 small" for="accept-terms">
                                     Acepto los
-                                    <a href="<?= base_url('tienda/documentos/terminos') ?>" target="_blank" class="fw-bold text-primary" onclick="event.stopPropagation()">Términos y Condiciones</a>,
+                                    <a href="<?= base_url('tienda/documentos/terminos') . $empresaQs ?>" target="_blank" class="fw-bold text-primary" onclick="event.stopPropagation()">Términos y Condiciones</a>,
                                     la
-                                    <a href="<?= base_url('tienda/documentos/privacidad') ?>" target="_blank" class="fw-bold text-primary" onclick="event.stopPropagation()">Política de Privacidad</a>
+                                    <a href="<?= base_url('tienda/documentos/privacidad') . $empresaQs ?>" target="_blank" class="fw-bold text-primary" onclick="event.stopPropagation()">Política de Privacidad</a>
                                     y las
-                                    <a href="<?= base_url('tienda/documentos/bases') ?>" target="_blank" class="fw-bold text-primary" onclick="event.stopPropagation()">Bases de la Rifa</a>.
+                                    <a href="<?= base_url('tienda/documentos/bases') . $empresaQs ?>" target="_blank" class="fw-bold text-primary" onclick="event.stopPropagation()">Bases de la Rifa</a>.
                                 </label>
                             </div>
 

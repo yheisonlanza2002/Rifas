@@ -925,28 +925,42 @@ class Store extends BaseController
      */
     public function consultar()
     {
+        $ctx          = $this->resolveStoreCompany();
+        $storeCompany = $ctx['company'];
+        $companyId    = $storeCompany ? (int) $storeCompany['id'] : null;
+        $showAll      = !empty($ctx['show_all']);
+        $needStore    = !empty($ctx['directory']); // público sin tienda elegida
+        // Filtrar por empresa salvo que sea super admin viendo todas las tiendas
+        $scoped = ($companyId !== null) && !$showAll;
+
         $q = trim((string) $this->request->getGet('q'));
         $sales = [];
         $searched = false;
         $unboughtTicket = null;
 
-        if ($q !== '') {
+        if ($q !== '' && !$needStore) {
             $searched = true;
             $saleIds = [];
 
-            // 1. Buscar participantes con ese teléfono o documento
-            $participantIds = $this->db->table('participants')
+            // 1. Buscar participantes con ese teléfono o documento (solo de esta tienda)
+            $participantsQuery = $this->db->table('participants')
                 ->select('id')
                 ->groupStart()
                     ->where('phone', $q)
                     ->orWhere('document_number', $q)
-                ->groupEnd()
-                ->get()
-                ->getResultArray();
+                ->groupEnd();
+            if ($scoped) {
+                $participantsQuery->where('company_id', $companyId);
+            }
+            $participantIds = $participantsQuery->get()->getResultArray();
 
             $pIds = array_column($participantIds, 'id');
             if (!empty($pIds)) {
-                $rows = $this->db->table('sales')->select('id')->whereIn('participant_id', $pIds)->get()->getResultArray();
+                $salesByParticipant = $this->db->table('sales')->select('id')->whereIn('participant_id', $pIds);
+                if ($scoped) {
+                    $salesByParticipant->where('company_id', $companyId);
+                }
+                $rows = $salesByParticipant->get()->getResultArray();
                 $saleIds = array_merge($saleIds, array_column($rows, 'id'));
             }
 
@@ -957,9 +971,11 @@ class Store extends BaseController
                     ->where('sale_code', $q)
                     ->orWhere('sale_code', strtoupper($q))
                     ->orLike('sale_code', $q)
-                ->groupEnd()
-                ->get()
-                ->getResultArray();
+                ->groupEnd();
+            if ($scoped) {
+                $bySaleCode->where('company_id', $companyId);
+            }
+            $bySaleCode = $bySaleCode->get()->getResultArray();
             if (!empty($bySaleCode)) {
                 $saleIds = array_merge($saleIds, array_column($bySaleCode, 'id'));
             }
@@ -968,12 +984,15 @@ class Store extends BaseController
             $ticketNumberRows = $this->db->table('ticket_numbers tn')
                 ->select('tn.ticket_id, si.sale_id')
                 ->join('sale_items si', 'si.ticket_id = tn.ticket_id', 'left')
+                ->join('sales s', 's.id = si.sale_id', 'left')
                 ->groupStart()
                     ->where('tn.number', $q)
                     ->orWhere('tn.display_number', $q)
-                ->groupEnd()
-                ->get()
-                ->getResultArray();
+                ->groupEnd();
+            if ($scoped) {
+                $ticketNumberRows->where('s.company_id', $companyId);
+            }
+            $ticketNumberRows = $ticketNumberRows->get()->getResultArray();
 
             foreach ($ticketNumberRows as $tnr) {
                 if (!empty($tnr['sale_id'])) {
@@ -985,9 +1004,12 @@ class Store extends BaseController
             $byTicketCode = $this->db->table('tickets t')
                 ->select('t.id, si.sale_id')
                 ->join('sale_items si', 'si.ticket_id = t.id', 'left')
-                ->where('t.code', $q)
-                ->get()
-                ->getResultArray();
+                ->join('sales s', 's.id = si.sale_id', 'left')
+                ->where('t.code', $q);
+            if ($scoped) {
+                $byTicketCode->where('s.company_id', $companyId);
+            }
+            $byTicketCode = $byTicketCode->get()->getResultArray();
 
             foreach ($byTicketCode as $btc) {
                 if (!empty($btc['sale_id'])) {
@@ -998,11 +1020,13 @@ class Store extends BaseController
             $saleIds = array_values(array_unique(array_filter(array_map('intval', $saleIds))));
 
             if (!empty($saleIds)) {
-                $sales = $this->db->table('sales')
+                $salesQuery = $this->db->table('sales')
                     ->whereIn('id', $saleIds)
-                    ->orderBy('id', 'DESC')
-                    ->get()
-                    ->getResultArray();
+                    ->orderBy('id', 'DESC');
+                if ($scoped) {
+                    $salesQuery->where('company_id', $companyId);
+                }
+                $sales = $salesQuery->get()->getResultArray();
 
                 foreach ($sales as &$s) {
                     $part = $this->db->table('participants')
@@ -1035,16 +1059,20 @@ class Store extends BaseController
                     $s['tickets'] = $tickets;
                 }
                 unset($s);
-            } else {
-                // Si no tiene ventas asociadas, verificar si el número existe pero está disponible para comprar
-                $availTicket = $this->db->table('ticket_numbers tn')
+            }
+
+            // Si no hay ventas de esta tienda, verificar si el número existe pero está disponible para comprar
+            if (empty($sales)) {
+                $availTicketQuery = $this->db->table('ticket_numbers tn')
                     ->select('t.id, t.code, t.status, t.price, r.name as raffle_name, r.code as raffle_code')
                     ->join('tickets t', 't.id = tn.ticket_id')
                     ->join('raffles r', 'r.id = t.raffle_id')
                     ->where('tn.number', $q)
-                    ->where('t.status', 'AVAILABLE')
-                    ->get()
-                    ->getRowArray();
+                    ->where('t.status', 'AVAILABLE');
+                if ($scoped) {
+                    $availTicketQuery->where('r.company_id', $companyId);
+                }
+                $availTicket = $availTicketQuery->get()->getRowArray();
 
                 if ($availTicket) {
                     $numsRows = $this->db->table('ticket_numbers')->select('number')->where('ticket_id', $availTicket['id'])->get()->getResultArray();
@@ -1060,7 +1088,8 @@ class Store extends BaseController
             'sales'          => $sales,
             'searched'       => $searched,
             'unboughtTicket' => $unboughtTicket,
-            'storeCompany'   => $this->resolveStoreCompany()['company'],
+            'storeCompany'   => $storeCompany,
+            'needStore'      => $needStore,
         ]);
     }
 

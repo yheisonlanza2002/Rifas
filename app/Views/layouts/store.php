@@ -1,6 +1,8 @@
 <?php
 // Datos de la empresa/tienda para el layout público
 // $storeCompany viene del controlador (null = super admin/directorio → branding genérico)
+// Slug real del contexto de tienda (antes del fallback de branding)
+$storeContextSlug = (isset($storeCompany) && is_array($storeCompany)) ? (string) ($storeCompany['slug'] ?? '') : '';
 if (!isset($storeCompany)) {
     $storeCompany = null;
     try {
@@ -27,10 +29,10 @@ $storeColor       = $storeSettings['primary_color'] ?? '';
 $storeLogo        = !empty($storeSettings['logo'])
     ? base_url('uploads/company/' . basename($storeSettings['logo']))
     : base_url('assets/images/logo-icon.png');
-// Home de la tienda preservando el contexto de empresa actual
-$storeHomeUrl = !empty($storeCompany['slug'])
-    ? base_url('tienda?empresa=' . urlencode($storeCompany['slug']))
-    : base_url('tienda');
+// Home, consulta y enlaces preservando el contexto de empresa actual (si el usuario eligió tienda)
+$empresaQs         = $storeContextSlug !== '' ? '?empresa=' . urlencode($storeContextSlug) : '';
+$storeHomeUrl      = base_url('tienda') . $empresaQs;
+$storeConsultarUrl = base_url('tienda/consultar') . $empresaQs;
 ?>
 <!doctype html>
 <html lang="es">
@@ -170,7 +172,7 @@ $storeHomeUrl = !empty($storeCompany['slug'])
                     <a href="<?= $storeHomeUrl ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 d-none d-sm-inline-flex align-items-center gap-1">
                         <i class='bx bx-gift'></i> Rifas Disponibles
                     </a>
-                    <a href="<?= base_url('tienda/consultar') ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1">
+                    <a href="<?= $storeConsultarUrl ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1">
                         <i class='bx bx-search'></i> Mis Boletas
                     </a>
                 </div>
@@ -224,11 +226,11 @@ $storeHomeUrl = !empty($storeCompany['slug'])
                     <h6 class="text-white fw-bold mb-3">Enlaces Rápidos</h6>
                     <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
                         <li><a href="<?= $storeHomeUrl ?>"><i class='bx bx-chevron-right'></i> Ver Rifas Activas</a></li>
-                        <li><a href="<?= base_url('tienda/consultar') ?>"><i class='bx bx-chevron-right'></i> Consultar Mis Boletas</a></li>
-                        <li><a href="<?= base_url('tienda/soporte') ?>"><i class='bx bx-chevron-right'></i> Soporte</a></li>
-                        <li><a href="<?= base_url('tienda/documentos/terminos') ?>"><i class='bx bx-chevron-right'></i> Términos y Condiciones</a></li>
-                        <li><a href="<?= base_url('tienda/documentos/privacidad') ?>"><i class='bx bx-chevron-right'></i> Política de Privacidad</a></li>
-                        <li><a href="<?= base_url('tienda/documentos/bases') ?>"><i class='bx bx-chevron-right'></i> Bases de la Rifa</a></li>
+                        <li><a href="<?= $storeConsultarUrl ?>"><i class='bx bx-chevron-right'></i> Consultar Mis Boletas</a></li>
+                        <li><a href="<?= base_url('tienda/soporte') . $empresaQs ?>"><i class='bx bx-chevron-right'></i> Soporte</a></li>
+                        <li><a href="<?= base_url('tienda/documentos/terminos') . $empresaQs ?>"><i class='bx bx-chevron-right'></i> Términos y Condiciones</a></li>
+                        <li><a href="<?= base_url('tienda/documentos/privacidad') . $empresaQs ?>"><i class='bx bx-chevron-right'></i> Política de Privacidad</a></li>
+                        <li><a href="<?= base_url('tienda/documentos/bases') . $empresaQs ?>"><i class='bx bx-chevron-right'></i> Bases de la Rifa</a></li>
                     </ul>
                 </div>
 

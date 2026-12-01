@@ -1,6 +1,10 @@
 <?= $this->extend('layouts/store') ?>
 
 <?= $this->section('content') ?>
+<?php
+// Conservar el contexto de tienda en los enlaces del home
+$empresaQs = !empty($storeCompany['slug']) ? '?empresa=' . urlencode($storeCompany['slug']) : '';
+?>
 
 <!-- HERO BANNER PREMIUM CON BUSCADOR RÁPIDO DE NÚMEROS -->
 <section class="store-hero position-relative overflow-hidden py-5" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);">
@@ -19,7 +23,7 @@
 
         <!-- BUSCADOR RÁPIDO DE NÚMERO DIRECTO EN HOME -->
         <div class="mx-auto mb-4" style="max-width: 620px;">
-            <form action="<?= base_url('tienda/consultar') ?>" method="GET" class="card p-2 border-0 shadow-lg rounded-pill bg-white">
+            <form action="<?= base_url('tienda/consultar') . $empresaQs ?>" method="GET" class="card p-2 border-0 shadow-lg rounded-pill bg-white">
                 <div class="d-flex align-items-center">
                     <span class="ps-3 text-muted"><i class='bx bx-search fs-4'></i></span>
                     <input type="text" name="q" class="form-control border-0 shadow-none px-3 font-15"
@@ -40,7 +44,7 @@
                style="background: linear-gradient(135deg, #2563eb, #1d4ed8); border:none;">
                 <i class='bx bx-gift me-2 fs-5'></i> Ver Sorteos en Curso
             </a>
-            <a href="<?= base_url('tienda/consultar') ?>" class="btn btn-outline-light btn-lg rounded-pill px-4 fw-semibold">
+            <a href="<?= base_url('tienda/consultar') . $empresaQs ?>" class="btn btn-outline-light btn-lg rounded-pill px-4 fw-semibold">
                 <i class='bx bx-search me-1'></i> Consultar mis boletas
             </a>
         </div>
@@ -121,7 +125,7 @@
                 <i class='bx bx-gift text-muted d-block mb-3' style="font-size:5rem; opacity: 0.4;"></i>
                 <h4 class="fw-bold text-dark">No hay rifas activas en este momento</h4>
                 <p class="text-secondary mb-4 mx-auto" style="max-width: 480px;">Estamos preparando nuevos y espectaculares sorteos con premios increíbles. ¡Muy pronto estarán publicados!</p>
-                <a href="<?= base_url('tienda/consultar') ?>" class="btn btn-primary rounded-pill px-4 fw-bold">
+                <a href="<?= base_url('tienda/consultar') . $empresaQs ?>" class="btn btn-primary rounded-pill px-4 fw-bold">
                     <i class='bx bx-search me-1'></i> Consultar compras anteriores
                 </a>
             </div>

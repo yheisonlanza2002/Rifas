@@ -1,6 +1,10 @@
 <?= $this->extend('layouts/store') ?>
 
 <?= $this->section('content') ?>
+<?php
+// Conservar el contexto de tienda en los enlaces/formularios
+$empresaQs = !empty($storeCompany['slug']) ? '?empresa=' . urlencode($storeCompany['slug']) : '';
+?>
 <div class="container py-5">
     <div style="max-width: 680px; margin: 0 auto;">
 
@@ -28,7 +32,7 @@
 
                 <p class="text-muted small">¿Tienes un problema o pregunta? Cuéntanos y te responderemos por correo.</p>
 
-                <form action="<?= base_url('tienda/soporte') ?>" method="POST">
+                <form action="<?= base_url('tienda/soporte') . $empresaQs ?>" method="POST">
                     <?= csrf_field() ?>
 
                     <div class="row g-3">
@@ -61,7 +65,7 @@
                             <button type="submit" class="btn btn-primary py-2 fw-bold rounded-pill">
                                 <i class='bx bx-send me-1'></i> Enviar Ticket
                             </button>
-                            <a href="<?= base_url('tienda/soporte/consultar') ?>" class="btn btn-outline-secondary py-2 rounded-pill">
+                            <a href="<?= base_url('tienda/soporte/consultar') . $empresaQs ?>" class="btn btn-outline-secondary py-2 rounded-pill">
                                 <i class='bx bx-search me-1'></i> Ya tengo un ticket, consultar respuestas
                             </a>
                         </div>

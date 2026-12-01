@@ -1,15 +1,36 @@
 <?= $this->extend('layouts/store') ?>
 
 <?= $this->section('content') ?>
+<?php
+// Conservar el contexto de tienda en los enlaces/formularios
+$empresaQs = !empty($storeCompany['slug']) ? '?empresa=' . urlencode($storeCompany['slug']) : '';
+?>
 <div class="container py-5">
     <div class="max-w-700 mx-auto" style="max-width: 720px;">
+
+        <!-- SIN TIENDA ELEGIDA (público sin contexto) -->
+        <?php if (!empty($needStore)): ?>
+            <div class="alert alert-info text-center py-4 rounded-4 shadow-sm border-0 mb-4">
+                <i class='bx bx-store fs-1 d-block mb-2 text-primary'></i>
+                <h5 class="fw-bold mb-1">Elige tu tienda para consultar</h5>
+                <p class="mb-3 small">Cada tienda tiene sus propias boletas. Selecciona la tienda donde compraste y allí podrás ver tu historial.</p>
+                <a href="<?= base_url('tienda') ?>" class="btn btn-primary rounded-pill px-4 fw-bold">
+                    <i class='bx bx-store me-1'></i> Ver tiendas disponibles
+                </a>
+            </div>
+        <?php endif; ?>
 
         <!-- BUSCADOR -->
         <div class="card card-raffle mb-4 p-4 text-center border-0 shadow-sm rounded-4 bg-white">
             <h4 class="fw-bold mb-2 text-dark"><i class='bx bx-search-alt text-primary me-2'></i>Consultar Mis Boletas</h4>
+            <?php if (!empty($storeCompany)): ?>
+                <span class="badge bg-primary-subtle text-primary border px-3 py-1 rounded-pill mb-2 d-inline-flex align-items-center gap-1">
+                    <i class='bx bx-store'></i> Tienda: <?= esc($storeCompany['name']) ?>
+                </span>
+            <?php endif; ?>
             <p class="text-secondary small mb-4">Ingresa tu número de teléfono móvil, documento de identidad, código de orden o número de boleta.</p>
 
-            <form action="<?= base_url('tienda/consultar') ?>" method="GET" class="row g-2 justify-content-center">
+            <form action="<?= base_url('tienda/consultar') . $empresaQs ?>" method="GET" class="row g-2 justify-content-center">
                 <div class="col-sm-8">
                     <div class="input-group">
                         <span class="input-group-text bg-white"><i class='bx bx-search'></i></span>
@@ -46,7 +67,7 @@
                         </div>
                     </p>
                     <div>
-                        <a href="<?= base_url('tienda/rifa/' . esc($unboughtTicket['raffle_code'])) ?>" class="btn btn-success rounded-pill px-4 fw-bold">
+                        <a href="<?= base_url('tienda/rifa/' . esc($unboughtTicket['raffle_code'])) . $empresaQs ?>" class="btn btn-success rounded-pill px-4 fw-bold">
                             <i class='bx bx-cart-add me-1'></i> Ir a Comprar Esta Boleta
                         </a>
                     </div>
